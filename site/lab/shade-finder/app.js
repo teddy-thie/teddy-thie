@@ -287,17 +287,64 @@ VIEWS.wear = {
 };
 
 const QUIZ_WRONG = [['ashy','Ashy or grey','Too light, or too little warmth'],['orange','Too orange','Too golden for you'],['red','Too red','Too much red for you'],['light','Too light','A step or two off'],['dark','Too dark','A step or two off'],['fine','It looked right, or I have not worn foundation','No change']];
+/* Haptics. Android: the Vibration API. iPhone (iOS 18+): toggling a hidden switch-style checkbox plays the
+   system's selection tick, a best-effort trick; older iPhones and desktops get nothing, which is fine. */
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let hapticSwitch = null;
+function haptic(){
+  try {
+    if (!IS_IOS && navigator.vibrate){ navigator.vibrate(8); return; }
+    if (!IS_IOS) return;
+    if (!hapticSwitch){
+      const l = document.createElement('label'), i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.setAttribute('aria-hidden', 'true');
+      l.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+      l.appendChild(i); document.body.appendChild(l); hapticSwitch = l;
+    }
+    const keep = document.activeElement; hapticSwitch.click(); if (keep && keep.focus) keep.focus({preventScroll:true});
+  } catch(e){}
+}
+
+/* Quiz depth picker: one slider that you can tap, drag or step with the arrow keys.
+   It snaps to the 13 bands (4 to 10 in halves) and ticks once per band. */
+function bindDepthStrip(el){
+  const strip = el.querySelector('#depthStrip'); if (!strip) return;
+  const set = d => {
+    d = Math.min(10, Math.max(4, Math.round(d*2)/2));
+    if (d === state.quiz.d) return;
+    state.quiz.d = d; haptic();
+    strip.querySelector('.thumb').style.setProperty('--i', (d-4)*2);
+    strip.setAttribute('aria-valuenow', d); strip.setAttribute('aria-valuetext', `${d.toFixed(1)}, ${depthName(d).toLowerCase()}`);
+    const arch = el.querySelector('.depth-arch'); arch.style.background = shadeHex(d,'N');
+    arch.querySelector('b').textContent = d.toFixed(1); arch.querySelector('.v span').textContent = depthName(d);
+  };
+  const fromX = x => { const r = strip.getBoundingClientRect(); return 4 + Math.floor(Math.min(12.999, Math.max(0, (x-r.left)/r.width*13)))/2; };
+  let dragging = false;
+  strip.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    dragging = true; strip.classList.add('dragging'); strip.setPointerCapture(e.pointerId); set(fromX(e.clientX));
+  });
+  strip.addEventListener('pointermove', e => { if (dragging) set(fromX(e.clientX)); });
+  const end = () => { dragging = false; strip.classList.remove('dragging'); };
+  strip.addEventListener('pointerup', end); strip.addEventListener('pointercancel', end); strip.addEventListener('lostpointercapture', end);
+  strip.addEventListener('keydown', e => {
+    const d = state.quiz.d, k = {ArrowLeft:-0.5, ArrowDown:-0.5, ArrowRight:0.5, ArrowUp:0.5, PageDown:-1, PageUp:1}[e.key];
+    if (k){ set(d+k); e.preventDefault(); } else if (e.key === 'Home'){ set(4); e.preventDefault(); } else if (e.key === 'End'){ set(10); e.preventDefault(); }
+  });
+}
+
 VIEWS.quiz = {
   ctx:'greige',
+  after: (el) => bindDepthStrip(el),
   html: () => {
     const q = state.quiz, s = q.step;
     const bar = `<div class="progress" aria-label="Question ${s+1} of 4">${[0,1,2,3].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div>`;
     let body = '', ready = true;
     if (s===0){
       const steps = Array.from({length:13},(_,i)=>4+i*0.5);
-      body = `<div class="q"><h2 class="cap-lg">Which depth is closest to your jawline?</h2><p class="help">Look in daylight, by a window if you can. Pick the band, not the exact colour. Undertone comes next.</p>
+      body = `<div class="q"><h2 class="cap-lg">Which depth is closest to your jawline?</h2><p class="help">Look in daylight, by a window if you can. Drag along the bands or tap one. Close is enough. Undertone comes next.</p>
         <div class="depth-arch" style="background:${shadeHex(q.d,'N')}"><div class="v"><b>${q.d.toFixed(1)}</b><span>${depthName(q.d)}</span></div></div>
-        <div class="depth-strip" role="group" aria-label="Depth">${steps.map(d=>`<button data-act="q-depth" data-d="${d}" aria-pressed="${q.d===d}" aria-label="Depth ${d}" style="background:${shadeHex(d,'N')}"></button>`).join('')}</div>
+        <div class="depth-strip" id="depthStrip" role="slider" tabindex="0" aria-label="Depth" aria-valuemin="4" aria-valuemax="10" aria-valuenow="${q.d}" aria-valuetext="${q.d.toFixed(1)}, ${depthName(q.d).toLowerCase()}">${steps.map(d=>`<span style="background:${shadeHex(d,'N')}"></span>`).join('')}<i class="thumb" style="--i:${(q.d-4)*2}"></i></div>
         <div class="scale"><span>4, medium</span><span>10, very deep</span></div></div>`;
     } else if (s===1){
       body = `<div class="q"><h2 class="cap-lg">When foundation went wrong, how did it look?</h2><p class="help">Pick up to two. This is the best clue to your undertone.</p>
@@ -631,7 +678,7 @@ function drawTapCanvas(el){
   place(state.cam.cheek, '', 'Cheek'); place(state.cam.paper, 'paper', 'Paper');
   if (state.cam.sample){ const hint = state.cam.cheek ? (state.cam.paper ? null : SAMPLE_PAPER) : SAMPLE_CHEEK; if (hint){ const h=document.createElement('div'); h.className='hint-ring'; h.style.left=(hint.x/work.width*100)+'%'; h.style.top=(hint.y/work.height*100)+'%'; wrap.appendChild(h); } }
   const rg = el.querySelector('#toneD');
-  if (rg) rg.addEventListener('input', () => { state.tone.d = +rg.value; retone(el); });
+  if (rg) rg.addEventListener('input', () => { const was = Math.round(state.tone.d*2); state.tone.d = +rg.value; if (Math.round(state.tone.d*2) !== was) haptic(); retone(el); });
   cv.addEventListener('click', e=>{
     const r = cv.getBoundingClientRect(), pt = {x:(e.clientX-r.left)*work.width/r.width, y:(e.clientY-r.top)*work.height/r.height}, c = state.cam;
     if (!c.cheek) c.cheek = pt;
@@ -751,7 +798,6 @@ document.getElementById('app').addEventListener('click', async e => {
     case 'wear-line': state.wear.line=t.dataset.line; state.wear.shade=null; refresh(); break;
     case 'wear-shade': state.wear.shade=t.dataset.shade; refresh(); break;
     case 'wear-go': { const s=SHADE(state.wear.shade); showResult({d:s.d,u:s.u,source:'wear',conf:'high',notes:[`Matched from ${LINE(s.line).brand} ${shadeLabel(s)}.`]}); break; }
-    case 'q-depth': state.quiz.d=+t.dataset.d; refresh(); break;
     case 'q-wrong': {
       const k=t.dataset.k, w=state.quiz.wrong;
       if (k==='fine') state.quiz.wrong = w.includes('fine')?[]:['fine'];
@@ -766,7 +812,7 @@ document.getElementById('app').addEventListener('click', async e => {
     case 'snap': document.getElementById('fileCam').click(); break;
     case 'upload': document.getElementById('fileLib').click(); break;
     case 'sample': await loadImageToWork(IMG.cheek); prepSample(); applyTone(); state.cam={img:true,cheek:null,paper:null,sample:true}; go('tap'); break;
-    case 'tone-u': state.tone.u = t.dataset.u; retone(t.closest('.screen')); break;
+    case 'tone-u': if (state.tone.u !== t.dataset.u) haptic(); state.tone.u = t.dataset.u; retone(t.closest('.screen')); break;
     case 'retake': state.cam={img:null,cheek:null,paper:null,sample:false}; back(); break;
     case 'analyse': {
       const wrap = document.getElementById('cwrap'); if (!wrap) break;

@@ -39,31 +39,25 @@
 
   /* ---------- Voices ---------- */
   var voices = { a: null, c: null, s: null };
+  /* Joke voices and male voices are left out: the callers, Grace and Esther are all women. */
+  var SKIP = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandpa|Grandma|Rocko|Eddy|Reed|Daniel|Rishi|Aaron|Arthur|Gordon|Oliver|Thomas|Guy|Ryan|David|Mark|George|Male/i;
   function pickVoices() {
     if (!window.speechSynthesis) return;
     var list = window.speechSynthesis.getVoices() || [];
     if (!list.length) return;
-    var en = list.filter(function (v) { return /^en/i.test(v.lang); });
-    function find(tests, pool) {
+    var pool = list.filter(function (v) { return /^(en|sw)/i.test(v.lang) && !SKIP.test(v.name); });
+    if (!pool.length) pool = list.filter(function (v) { return /^en/i.test(v.lang); });
+    function find(tests, not) {
       for (var i = 0; i < tests.length; i++) {
-        for (var j = 0; j < pool.length; j++) if (tests[i](pool[j])) return pool[j];
+        for (var j = 0; j < pool.length; j++) if (not.indexOf(pool[j]) < 0 && tests[i](pool[j])) return pool[j];
       }
       return null;
     }
-    voices.a = find([
-      function (v) { return /en-KE|sw/i.test(v.lang); },
-      function (v) { return /female/i.test(v.name) && /GB|UK/i.test(v.name + v.lang); },
-      function (v) { return /Libby|Sonia|Serena|Samantha|Karen|Moira|Tessa/i.test(v.name); },
-      function (v) { return /en-GB/i.test(v.lang); }
-    ], list) || en[0] || list[0];
-    voices.c = find([
-      function (v) { return v !== voices.a && /en-ZA|en-IN|en-NG/i.test(v.lang); },
-      function (v) { return v !== voices.a && /female/i.test(v.name); },
-      function (v) { return v !== voices.a && /en-US/i.test(v.lang); }
-    ], en) || voices.a;
-    voices.s = find([
-      function (v) { return v !== voices.a && v !== voices.c && /en-GB|en-AU|en-IE/i.test(v.lang); }
-    ], en) || voices.c;
+    function lang(re) { return function (v) { return re.test(v.lang); }; }
+    function name(re) { return function (v) { return re.test(v.name); }; }
+    voices.a = find([lang(/^(en-KE|sw)/i), name(/Tessa/), name(/Libby|Sonia|Serena|Google UK English Female/), lang(/en-GB/), name(/Samantha/), function () { return true; }], []);
+    voices.c = find([name(/Samantha|Karen|Shelley|Sandy|Flo|Zira|Aria|Jenny|Google US English/), lang(/en-(US|AU|IE|ZA|IN)/), function () { return true; }], [voices.a]) || voices.a;
+    voices.s = find([name(/Moira|Karen|Kate|Serena|Shelley|Google UK English Female/), function () { return true; }], [voices.a, voices.c]) || voices.c;
   }
   if (window.speechSynthesis) {
     pickVoices();
@@ -99,7 +93,7 @@
       var v = voices[who] || voices.a;
       if (v) { u.voice = v; u.lang = v.lang; }
       u.rate = (speed > 1 ? 1.45 : 1.02) * (who === "c" ? 1.04 : 1);
-      u.pitch = who === "c" ? 1.12 : (who === "s" ? 0.95 : 1);
+      u.pitch = who === "c" ? 1.05 : 1;
       var done = false, last = performance.now();
       var spoken = 0, limit = est * 2.2 + 3;
       function finish(ok) {

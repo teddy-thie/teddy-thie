@@ -555,11 +555,15 @@ function loadImageToWork(src){
     img.onerror = rej; img.src = src;
   });
 }
+/* Photos are read as data: URLs, not blob: links. tedthie.cc's security policy allows data: images
+   only, and a data: URL works on every host. The photo stays on the device either way. */
+function fileToDataURL(file){
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(file); });
+}
 async function useFile(file){
   if (!file) return;
-  const url = URL.createObjectURL(file);
-  try { await loadImageToWork(url); } catch(e){ toast("That photo couldn't be opened. Try another."); return; }
-  URL.revokeObjectURL(url);
+  try { await loadImageToWork(await fileToDataURL(file)); }
+  catch(e){ toast("That photo couldn't be opened. Try a JPEG or PNG, or take it again."); return; }
   sampleBase = sampleMask = sampleOut = null;
   state.cam = {img:true, cheek:null, paper:null, sample:false}; go('tap');
 }

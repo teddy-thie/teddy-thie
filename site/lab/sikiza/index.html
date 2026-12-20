@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>Sikiza: a voice agent for clinic bookings, in Swahili and English · Concept · Ted Thie</title>
+<meta name="description" content="A concept voice agent that books and moves visits for a mother and child clinic in Kenya. Callers mix Swahili and English. The front desk sees what it understood, how sure it is, and can take over at any moment.">
+<link rel="icon" href="../../favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="canonical" href="https://tedthie.cc/lab/sikiza/">
+<meta property="og:title" content="Sikiza: a clinic booking line that listens in Swahili and English">
+<meta property="og:description" content="A voice agent for a mother and child clinic. It reads back what it heard, stops when you talk over it, and hands over to a person with your words intact. A concept by Ted Thie.">
+<meta property="og:url" content="https://tedthie.cc/lab/sikiza/">
+<meta name="theme-color" content="#15161A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="../../css/tokens.css">
+<link rel="stylesheet" href="sikiza.css">
+<script src="calls.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<div class="concept">
+  <a class="concept__home" href="/">tedthie.cc</a>
+  <a class="concept__home" href="/fun#labs">More from the Lab</a>
+  <a class="concept__home" href="../sikiza-visits/">Sikiza Visits</a>
+  <p class="concept__label"><strong>Sikiza</strong> <span>Every clinic, caller and time is invented.<span class="concept__more"> The agent is scripted, so every step can be checked. Nothing you say is listened to.</span></span></p>
+  <div class="concept__controls">
+    <button type="button" class="concept__btn" id="btn-sound" aria-pressed="true" title="Read the call aloud with your browser's voices">Sound on</button>
+    <button type="button" class="concept__btn" id="btn-speed" title="Playback speed">1×</button>
+    <button type="button" class="concept__reset" data-reset>Reset demo</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <h1 class="sr-only">Sikiza: a voice agent that books clinic visits in Swahili and English, with a console for the front desk</h1>
+
+  <div class="switch" role="tablist" aria-label="View">
+    <button type="button" role="tab" data-view="desk" aria-selected="true">Front desk</button>
+    <button type="button" role="tab" data-view="phone" aria-selected="false">Caller's phone</button>
+  </div>
+
+  <div class="sk" id="sk" data-view="desk">
+
+    <!-- Front desk console -->
+    <section class="desk" aria-label="Front desk console">
+      <header class="desk__top">
+        <div class="brand">
+          <span class="brand__mark" data-mark></span>
+          <div>
+            <p class="brand__name">Sikiza</p>
+            <p class="brand__sub">Upendo Mama na Mtoto Clinic · Front desk</p>
+          </div>
+        </div>
+        <dl class="today" id="today" aria-label="Today so far"></dl>
+        <div class="desk__who"><span class="avatar" aria-hidden="true">GW</span><span><b>Grace Wambui</b><br>Front desk · <span id="desk-clock">10:42</span></span></div>
+      </header>
+
+      <div class="desk__body">
+        <aside class="lines" aria-label="Phone lines">
+          <p class="lbl">Lines</p>
+          <div id="line1" class="line line--idle"></div>
+          <div id="line2" class="line line--idle"></div>
+          <p class="lbl lbl--gap">Earlier today</p>
+          <ol class="earlier" id="earlier"></ol>
+        </aside>
+
+        <main class="live" id="live">
+          <div class="urgent" id="urgent" role="alert" hidden></div>
+          <div class="tabs" role="tablist" aria-label="Call views">
+            <button type="button" role="tab" data-tab="call" aria-selected="true">Call</button>
+            <button type="button" role="tab" data-tab="map" aria-selected="false">How it listens</button>
+            <button type="button" role="tab" data-tab="phrases" aria-selected="false">Phrasebook</button>
+            <div class="player" id="player" hidden>
+              <span class="player__clock" id="clock">0:00</span>
+              <button type="button" class="player__btn" id="btn-pause">Pause</button>
+              <button type="button" class="player__btn" id="btn-skip">Skip to end</button>
+            </div>
+          </div>
+          <div class="pane" id="pane-call"></div>
+          <div class="pane" id="pane-map" hidden></div>
+          <div class="pane" id="pane-phrases" hidden></div>
+        </main>
+
+        <aside class="heard" aria-label="What Sikiza understood">
+          <p class="lbl">What Sikiza understood</p>
+          <div id="fields" class="fields"></div>
+          <div id="slots" class="slots"></div>
+          <div class="actions">
+            <button type="button" class="take" id="btn-take" disabled>
+              <span class="take__label">Take over the call</span>
+              <span class="take__sub" id="take-sub">Sikiza goes quiet and you're on the line</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- The caller's phone -->
+    <section class="phone-col" aria-label="The caller's phone">
+      <div class="phone" id="phone">
+        <div class="phone__notch" aria-hidden="true"></div>
+        <div class="phone__screen" id="screen"></div>
+      </div>
+      <p class="phone-note">What the caller hears. Captions show the line being spoken.</p>
+    </section>
+  </div>
+
+  <div class="sr-only" id="sr-live" aria-live="polite"></div>
+</div>
+
+</body>
+</html>

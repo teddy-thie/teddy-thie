@@ -283,9 +283,9 @@
     $("screen").innerHTML = '<div class="scr scr--idle"><p class="scr__time">' + clockOf(deskMinutes) + '</p><p class="scr__date">' + esc(D.TODAY.label) + '</p><p class="scr__hint">Pick a call on the front desk to hear it from the caller\'s side.</p></div>';
   }
   function phoneCall() {
-    var name = S.handed ? S.handed.split(" · ")[0] : "Upendo Clinic";
-    var sub = S.handed ? (S.handed.split(" · ")[1] || "") + " · Upendo Clinic" : "Booking line · answered by Sikiza";
-    $("screen").innerHTML = '<div class="scr scr--call"><p class="call__sub">Upendo Mama na Mtoto</p><p class="call__name" id="ph-name">' + esc(name) + '</p><p class="call__sub" id="ph-sub">' + esc(sub) + '</p><p class="call__time" data-clock>' + fmt(S.t) + '</p>' +
+    var name = S.handed ? S.handed.split(" · ")[0] : "Upendo Health Centre";
+    var sub = S.handed ? (S.handed.split(" · ")[1] || "") + " · Upendo Health Centre" : "Booking line · answered by Sikiza";
+    $("screen").innerHTML = '<div class="scr scr--call"><p class="call__sub">Booking line</p><p class="call__name" id="ph-name">' + esc(name) + '</p><p class="call__sub" id="ph-sub">' + esc(sub) + '</p><p class="call__time" data-clock>' + fmt(S.t) + '</p>' +
       '<div class="orb" id="orb"><div class="orb__ring"></div><div class="orb__core"></div></div>' +
       '<div class="cap" id="cap" aria-hidden="true"></div>' +
       '<div class="keys"><span class="key"><i>' + I.mute + '</i>Mute</span><span class="key"><i>' + I.keypad + '</i>Keypad</span><span class="key"><i>' + I.speaker + '</i>Speaker</span><span class="key key--end"><i>' + I.end + '</i>End</span></div></div>';
@@ -303,19 +303,19 @@
     if (S.handed) {
       var name = $("ph-name"), sub = $("ph-sub");
       if (name) name.textContent = S.handed.split(" · ")[0];
-      if (sub) sub.textContent = "Call carries on · Upendo Clinic";
+      if (sub) sub.textContent = "Call carries on · Upendo Health Centre";
       phoneSays("", "");
       var cap = $("cap"); if (cap) cap.innerHTML = '<small>On the line</small><p>The call carries on with ' + esc(S.handed.split(" · ")[0]) + '. Sikiza has left the call.</p>';
       var orb = $("orb"); if (orb) orb.className = "orb is-staff";
       return;
     }
     var tok = S.token;
-    $("screen").innerHTML = '<div class="scr scr--ended"><p class="call__sub">Call ended</p><p class="call__name">Upendo Clinic</p><p class="call__time">' + fmt(S.t) + '</p></div>';
+    $("screen").innerHTML = '<div class="scr scr--ended"><p class="call__sub">Call ended</p><p class="call__name">Upendo Health Centre</p><p class="call__time">' + fmt(S.t) + '</p></div>';
     if (S.sms) {
       var text = S.sms;
       setTimeout(function () {
         if (!S || S.token !== tok) return;
-        $("screen").innerHTML = '<div class="scr scr--sms"><div class="sms__bar"><span class="sms__av">' + MARK + '</span><span class="sms__from">UPENDO-MCH</span></div><div class="sms__list"><span class="sms__when">Today ' + clockOf(deskMinutes) + '</span><div class="sms__msg">' + esc(text) + '</div></div></div>';
+        $("screen").innerHTML = '<div class="scr scr--sms"><div class="sms__bar"><span class="sms__av">' + MARK + '</span><span class="sms__from">UPENDO-HC</span></div><div class="sms__list"><span class="sms__when">Today ' + clockOf(deskMinutes) + '</span><div class="sms__msg">' + esc(text) + '</div></div></div>';
         pingPhone();
       }, 1400);
     }
@@ -455,7 +455,7 @@
       renderTake();
       var nm = $("ph-name"), sb = $("ph-sub");
       if (nm) nm.textContent = turn.handoff.to.split(" · ")[0];
-      if (sb) sb.textContent = (turn.handoff.to.split(" · ")[1] || "") + " · Upendo Clinic";
+      if (sb) sb.textContent = (turn.handoff.to.split(" · ")[1] || "") + " · Upendo Health Centre";
       await wait(0.8, tok);
     }
     if (turn.sms) {
@@ -532,7 +532,7 @@
     sysRow("Grace took over. Sikiza stopped speaking and left the call, and passed on what it heard", "staff");
     setStatus("With Grace");
     var nm = $("ph-name"), sb = $("ph-sub");
-    if (nm) nm.textContent = "Grace"; if (sb) sb.textContent = "Front desk · Upendo Clinic";
+    if (nm) nm.textContent = "Grace"; if (sb) sb.textContent = "Front desk · Upendo Health Centre";
     var f = S.fields, bits = [];
     if (f.visit) bits.push("about " + lower(f.visit.v));
     if (f.date) bits.push("for " + f.date.v + (f.time && /\d/.test(f.time.v) ? " at " + f.time.v : ""));

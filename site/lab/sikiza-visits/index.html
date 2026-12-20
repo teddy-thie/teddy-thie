@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
 <title>Sikiza Visits: talk through a home visit and the form fills itself · Concept · Ted Thie</title>
-<meta name="description" content="A concept app for community health workers in Kenya. Narrate a home visit in Swahili and English and the visit form fills itself, checked against the patient's own history and the clinic's rules, then synced when there's signal.">
+<meta name="description" content="A concept app for community health workers in Kenya. The health worker and patient talk through a home visit in Swahili and English and the visit form fills itself, for whatever visit forms a facility sets up, checked against the patient's history and the facility's rules, then synced when there's signal.">
 <link rel="icon" href="../../favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -28,7 +28,7 @@
   <a class="concept__home" href="/">tedthie.cc</a>
   <a class="concept__home" href="/fun#labs">More from the Lab</a>
   <a class="concept__home" href="../sikiza/">Sikiza booking line</a>
-  <p class="concept__label"><strong>Sikiza Visits</strong> <span>Every patient, reading and clinic is invented.<span class="concept__more"> The narration is scripted, so every step can be checked. Nothing you say is listened to.</span></span></p>
+  <p class="concept__label"><strong>Sikiza Visits</strong> <span>Every patient, reading and clinic is invented.<span class="concept__more"> The conversations are scripted, so every step can be checked. Nothing you say is listened to.</span></span></p>
   <div class="concept__controls">
     <button type="button" class="concept__btn" id="btn-sound" aria-pressed="true" title="Read the narration aloud with your browser's voice">Sound on</button>
     <button type="button" class="concept__btn" id="btn-speed" title="Playback speed">1×</button>
@@ -53,7 +53,7 @@
           <span class="brand__mark" data-mark></span>
           <div>
             <p class="brand__name">Sikiza Visits</p>
-            <p class="brand__sub">Upendo Mama na Mtoto Clinic · Community visits</p>
+            <p class="brand__sub">Upendo Health Centre · Community health unit</p>
           </div>
         </div>
         <dl class="stats" id="stats" aria-label="Today so far"></dl>
@@ -64,6 +64,8 @@
           <div id="team" class="team"></div>
           <p class="lbl lbl--gap">Reports today</p>
           <ol class="reports" id="reports"></ol>
+          <p class="lbl lbl--gap">Visit forms</p>
+          <ul class="forms" id="forms"></ul>
         </aside>
         <main class="report" id="report" aria-live="polite"></main>
       </div>

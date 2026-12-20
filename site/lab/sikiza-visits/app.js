@@ -269,6 +269,7 @@
     var done = G.status[pid] === "done";
     var html = head + '<div class="p-head"><span class="av">' + esc(p.initials) + '</span><div><p class="p-name">' + esc(p.name) + '</p><p class="sub">' + esc(p.sub) + '</p></div></div>' +
       '<div class="tags">' + p.tags.map(function (t) { return '<span class="chip">' + esc(t) + '</span>'; }).join("") + '</div>' +
+      '<p class="formline">Form: <b>' + esc(tplOf(p).name) + '</b> · set up by ' + esc(D.FACILITY) + ', with its own rules</p>' +
       (done ? '<p class="note note--ok">' + IC.check + '<span>Visited today. Start again to replay a visit.</span></p>' : "") +
       '<div class="card"><h3>About</h3><p>' + esc(p.about) + '</p></div>' +
       '<div class="card"><h3>This visit</h3><ul>' + p.plan.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>' +
@@ -537,8 +538,8 @@
     var html = '<div class="top"><button type="button" class="back" data-go="today" aria-label="Back to today">' + IC.back + '</button><div><p class="top__t">Review the visit</p><p class="top__s">' + esc(p.name) + (V.byHand ? " · filled by hand" : " · " + fmt(V.t) + " recorded") + '</p></div></div>' +
       '<div class="rv-sum">' + sum.join("") + '</div>';
     if (ur) {
-      html += V.referred ? '<div class="refer done"><b>Referred to Upendo Clinic</b><p>It goes first when the visit sends. The clinic expects Joyce and the baby today.</p></div>'
-        : '<div class="refer"><b>' + esc(ur.title) + '</b><p>' + esc(ur.why) + '</p><button type="button" class="btn" data-refer>Refer to Upendo Clinic</button></div>';
+      html += V.referred ? '<div class="refer done"><b>Referred to Upendo Health Centre</b><p>It goes first when the visit sends. The clinic expects Joyce and the baby today.</p></div>'
+        : '<div class="refer"><b>' + esc(ur.title) + '</b><p>' + esc(ur.why) + '</p><button type="button" class="btn" data-refer>Refer to Upendo Health Centre</button></div>';
     }
     soft.forEach(function (r) { html += '<div class="refer refer--soft"><b>' + esc(r.title) + '</b><p>' + esc(r.why) + ' It goes with the report.</p></div>'; });
     if (checks.length) {
@@ -722,6 +723,13 @@
       return '<li class="' + (urg ? "urgent " : "") + (r.fresh && bump ? "new" : "") + '"><button type="button" data-report="' + r.id + '"' + (G.selected === r.id ? ' aria-current="true"' : "") + '><span class="r__p">' + esc(r.patient) + '</span><span class="r__t">' + esc(r.time) + '</span><span class="r__s">' + esc(r.type) + ' · ' + esc(r.by) + '</span>' + (chips ? '<span class="r__f">' + chips + '</span>' : "") + '</button></li>';
     }).join("");
     renderReport();
+    renderForms();
+  }
+  function renderForms() {
+    var el = $("forms"); if (!el) return;
+    el.innerHTML = D.FORMS.map(function (f) {
+      return '<li><span class="fm__n">' + esc(f.name) + '</span><span class="fm__m">' + f.fields + ' fields · ' + (f.rules ? f.rules + " rule" + (f.rules > 1 ? "s" : "") : "no rules") + '</span>' + (f.demo ? '<span class="chip chip--ink">In this demo</span>' : "") + '</li>';
+    }).join("") + '<li><button type="button" class="fm__new" data-ctoast="Building a form isn\'t part of this demo. Each form sets its fields, the questions asked at the end, and the facility\'s rules.">+ New visit form</button></li>';
   }
   function renderReport() {
     var r = G.reports.filter(function (x) { return x.id === G.selected; })[0];
@@ -844,6 +852,7 @@
     else if (d.try) arm(d.try);
     else if (d.view) setView(d.view);
     else if (d.toast) toast(d.toast);
+    else if (d.ctoast) { var r0 = $("report"); var n0 = document.createElement("p"); n0.className = "rep__alert rep__alert--soft"; n0.innerHTML = "<b>Visit forms</b><p>" + esc(d.ctoast) + "</p>"; r0.prepend(n0); setTimeout(function () { n0.remove(); }, 4000); }
     else if (t.id === "btn-recpause" && V) { V.paused = !V.paused; if (window.speechSynthesis) try { V.paused ? window.speechSynthesis.pause() : window.speechSynthesis.resume(); } catch (x) {} refreshRecord(); }
     else if (t.id === "btn-recdone" && V) { V.token++; if (window.speechSynthesis) window.speechSynthesis.cancel(); wave(false); V.finished = true; enterGaps(); }
     else if (t.hasAttribute("data-reset")) { G.token++; stopVisit(); fresh(); render(); renderClinic(false); }

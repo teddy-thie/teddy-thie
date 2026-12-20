@@ -17,8 +17,8 @@
    In a caller's line, {{words|confidence|note}} marks words Sikiza wasn't sure of. */
 
 window.SIKIZA = (function () {
-  var CLINIC = "Upendo Mama na Mtoto Clinic";
-  var GREET = "Habari! You've reached Upendo Mama na Mtoto Clinic. I'm Sikiza, the clinic's automated booking assistant. Unaweza kuongea Kiswahili au English. Nikusaidie vipi?";
+  var CLINIC = "Upendo Health Centre";
+  var GREET = "Habari! You've reached Upendo Health Centre. I'm Sikiza, the health centre's automated booking assistant. Unaweza kuongea Kiswahili au English. Nikusaidie vipi?";
 
   var TODAY = { label: "Tuesday 12 January", clock: "10:42" };
 
@@ -43,7 +43,7 @@ window.SIKIZA = (function () {
           checking: ["name", "visit", "date", "time"] },
         { c: "Ndio, sawa kabisa.", l: "sw", node: "confirm", confirm: ["name", "visit", "date", "time"], slot: { t: "10:00", state: "booked" } },
         { a: "You're booked. I'm sending an SMS to the number ending 4821. Please bring your mother and child health booklet. Kuna kingine?", l: "mix", node: "sms",
-          sms: "Upendo Mama na Mtoto Clinic: Halima, your antenatal visit is booked for Thursday 14 January at 10:00. Bring your mother and child health booklet. Reply 2 to change it." },
+          sms: "Upendo Health Centre: Halima, your antenatal visit is booked for Thursday 14 January at 10:00. Bring your mother and child health booklet. Reply 2 to change it." },
         { c: "Hapana, asante.", l: "sw" },
         { a: "Karibu, Halima. Kwaheri!", l: "sw", end: true }
       ],
@@ -72,7 +72,7 @@ window.SIKIZA = (function () {
           checking: ["name", "visit", "time"] },
         { c: "Yes.", l: "en", node: "confirm", confirm: ["name", "visit", "date", "time"], slot: { t: "09:00", state: "booked" } },
         { a: "Done. I'm sending an SMS to the number ending 0377. Bring the baby's clinic booklet. Kwaheri!", l: "mix", node: "sms", end: true,
-          sms: "Upendo Mama na Mtoto Clinic: Mercy, your baby's six-week immunisations are booked for Thursday 14 January at 09:00. Bring the baby's clinic booklet. Reply 2 to change it." }
+          sms: "Upendo Health Centre: Mercy, your baby's six-week immunisations are booked for Thursday 14 January at 09:00. Bring the baby's clinic booklet. Reply 2 to change it." }
       ],
       outcome: { kind: "booked", head: "Booked", detail: "Immunisation, 6 weeks · Thursday 14 January, 09:00" }
     },
@@ -94,7 +94,7 @@ window.SIKIZA = (function () {
           checking: ["name", "visit", "date", "time"] },
         { c: "Yes, that's it.", l: "en", node: "confirm", confirm: ["name", "visit", "date", "time"], slot: { t: "14:30", state: "booked" } },
         { a: "Booked. An SMS is on its way to the number ending 5512. Kwaheri, and congratulations again.", l: "mix", node: "sms", end: true,
-          sms: "Upendo Mama na Mtoto Clinic: Joyce, your postnatal check for you and the baby is booked for Wednesday 13 January at 14:30. Reply 2 to change it." }
+          sms: "Upendo Health Centre: Joyce, your postnatal check for you and the baby is booked for Wednesday 13 January at 14:30. Reply 2 to change it." }
       ],
       outcome: { kind: "booked", head: "Booked", detail: "Postnatal check · Wednesday 13 January, 14:30" }
     },
@@ -109,7 +109,7 @@ window.SIKIZA = (function () {
         { a: "Are you still there? You can tell me the kind of visit, like antenatal or immunisation.", l: "en", node: "silence" },
         { silence: 6 },
         { a: "I can't hear you right now. I'll send a booking link by SMS to this number, so you can book in your own time. Kwaheri.", l: "mix", node: "silence", end: true,
-          sms: "Upendo Mama na Mtoto Clinic: we couldn't hear you on the line. Book a visit here: upendo.example/book, or call back any time." }
+          sms: "Upendo Health Centre: we couldn't hear you on the line. Book a visit here: upendo.example/book, or call back any time." }
       ],
       outcome: { kind: "link", head: "Link sent", detail: "No booking yet · the caller can book by SMS link" }
     },
@@ -128,7 +128,7 @@ window.SIKIZA = (function () {
         { a: "I'm still not catching it, and I don't want to book the wrong thing. I can text you a booking link, or put you through to the front desk. Which would you prefer?", l: "en", node: "noisy" },
         { c: "Text! Tuma text.", l: "mix" },
         { a: "Sending it now to the number ending 2290. Kwaheri.", l: "mix", node: "sms", end: true,
-          sms: "Upendo Mama na Mtoto Clinic: sorry about the noisy line. Book a visit here: upendo.example/book, or call back and ask for the front desk." }
+          sms: "Upendo Health Centre: sorry about the noisy line. Book a visit here: upendo.example/book, or call back and ask for the front desk." }
       ],
       outcome: { kind: "link", head: "Link sent", detail: "Two failed tries on a noisy line · the caller chose a text" }
     },
@@ -167,7 +167,7 @@ window.SIKIZA = (function () {
           checking: ["date", "time"] },
         { c: "Ndio.", l: "sw", node: "confirm", confirm: ["name", "visit", "date", "time"], slot: { t: "11:00", state: "booked" } },
         { a: "Done. Your Friday slot is free for someone else now, and an SMS is on its way to the number ending 6634. Kwaheri!", l: "mix", node: "sms", end: true,
-          sms: "Upendo Mama na Mtoto Clinic: Brenda, your family planning visit has moved to Monday 18 January at 11:00. Reply 2 to change it." }
+          sms: "Upendo Health Centre: Brenda, your family planning visit has moved to Monday 18 January at 11:00. Reply 2 to change it." }
       ],
       outcome: { kind: "moved", head: "Moved", detail: "Family planning visit · now Monday 18 January, 11:00" }
     },
@@ -189,7 +189,7 @@ window.SIKIZA = (function () {
         { c: "Yes.", l: "en", node: "confirm", confirm: ["name", "visit", "date", "time"], slot: { t: "10:30", state: "booked" } },
         { a: "Booked. An SMS is on its way to the number ending 3318. Kwaheri!", l: "mix", node: "sms", end: true,
           line2: "Line 2 · joined the Saturday waiting list",
-          sms: "Upendo Mama na Mtoto Clinic: Amina, your child's growth monitoring visit is booked for Saturday 16 January at 10:30. Reply 2 to change it." }
+          sms: "Upendo Health Centre: Amina, your child's growth monitoring visit is booked for Saturday 16 January at 10:30. Reply 2 to change it." }
       ],
       outcome: { kind: "booked", head: "Booked", detail: "Growth monitoring · Saturday 16 January, 10:30 · line 2 on the waiting list" }
     },

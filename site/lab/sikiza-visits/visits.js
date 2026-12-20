@@ -66,18 +66,18 @@ window.VISITS = (function () {
     { id: "baby-fever", template: "postnatal", urgent: true,
       test: function (f) { return f.b_temp && parseFloat(f.b_temp.v) >= 37.5; },
       title: "Refer the baby to the clinic today",
-      why: "Upendo's rule: a baby's temperature of 37.5 °C or more on a home visit is seen at the clinic the same day." },
+      why: "Upendo's rule for postnatal visits: a baby's temperature of 37.5 °C or more on a home visit is seen at the clinic the same day." },
     { id: "baby-feed", template: "postnatal", urgent: true,
       test: function (f) { return f.b_feed && f.b_feed.v === "Poorly"; },
       title: "Refer the baby to the clinic today",
-      why: "Upendo's rule: a baby who isn't feeding well is seen at the clinic the same day." },
+      why: "Upendo's rule for postnatal visits: a baby who isn't feeding well is seen at the clinic the same day." },
     { id: "bp-high", template: "chronic", urgent: false,
       test: function (f) {
         function hi(x) { if (!x) return false; var p = String(x.v).split("/"); return +p[0] >= 140 || +p[1] >= 90; }
         return hi(f.bp1) && hi(f.bp2);
       },
       title: "Flag for the clinic: BP above his target twice",
-      why: "Upendo's rule: two readings at 140/90 or above go to the clinician to review his medicines. Not urgent." }
+      why: "Upendo's rule for chronic care visits: two readings at 140/90 or above go to the clinician to review his medicines. Not urgent." }
   ];
 
   var PATIENTS = [
@@ -254,6 +254,16 @@ window.VISITS = (function () {
     phone: "Pills left: Amlodipine 4, Metformin 10. Refill due 14 January."
   };
 
+  /* The visit forms Upendo has set up. Sikiza Visits runs any form a facility builds; two are built for this demo. */
+  var FORMS = [
+    { name: "Postnatal home visit", fields: 13, rules: 2, demo: true },
+    { name: "Chronic care visit", fields: 10, rules: 1, demo: true },
+    { name: "Antenatal visit", fields: 11, rules: 3 },
+    { name: "Growth check", fields: 7, rules: 1 },
+    { name: "TB treatment follow-up", fields: 9, rules: 2 },
+    { name: "Missed immunisation follow-up", fields: 6, rules: 0 }
+  ];
+
   /* Reports the clinic already has from this morning. Invented. */
   var EARLIER = [
     { time: "08:55", patient: "Faith Moraa", type: "Antenatal visit", by: "Rehema Wafula", flags: [], changed: 0, total: 9 },
@@ -261,6 +271,7 @@ window.VISITS = (function () {
     { time: "09:48", patient: "Baby Neema Chege", type: "Growth check", by: "Lydia Nasimiyu", flags: [], changed: 0, total: 7 }
   ];
 
-  return { TODAY: TODAY, WORKER: WORKER, TEMPLATES: TEMPLATES, RULES: RULES, PATIENTS: PATIENTS, V: V, ORDER: ORDER,
+  var FACILITY = "Upendo Health Centre";
+  return { FACILITY: FACILITY, FORMS: FORMS, TODAY: TODAY, WORKER: WORKER, TEMPLATES: TEMPLATES, RULES: RULES, PATIENTS: PATIENTS, V: V, ORDER: ORDER,
     QUEUED_MZEE: QUEUED_MZEE, CONFLICT: CONFLICT, EARLIER: EARLIER };
 })();

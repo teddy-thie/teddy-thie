@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>Sikiza Visits: talk through a home visit and the form fills itself · Concept · Ted Thie</title>
+<meta name="description" content="A concept app for community health workers in Kenya. Narrate a home visit in Swahili and English and the visit form fills itself, checked against the patient's own history and the clinic's rules, then synced when there's signal.">
+<link rel="icon" href="../../favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="canonical" href="https://tedthie.cc/lab/sikiza-visits/">
+<meta property="og:title" content="Sikiza Visits: narrate a home visit, check it, send it when there's signal">
+<meta property="og:description" content="A health worker talks through a postnatal or chronic care visit and the form fills itself. Unsure numbers are asked about on the spot. A concept by Ted Thie.">
+<meta property="og:url" content="https://tedthie.cc/lab/sikiza-visits/">
+<meta name="theme-color" content="#15161A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="../../css/tokens.css">
+<link rel="stylesheet" href="visits.css">
+<script src="visits.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<div class="concept">
+  <a class="concept__home" href="/">tedthie.cc</a>
+  <a class="concept__home" href="/fun#labs">More from the Lab</a>
+  <a class="concept__home" href="../sikiza/">Sikiza booking line</a>
+  <p class="concept__label"><strong>Sikiza Visits</strong> <span>Every patient, reading and clinic is invented.<span class="concept__more"> The narration is scripted, so every step can be checked. Nothing you say is listened to.</span></span></p>
+  <div class="concept__controls">
+    <button type="button" class="concept__btn" id="btn-sound" aria-pressed="true" title="Read the narration aloud with your browser's voice">Sound on</button>
+    <button type="button" class="concept__btn" id="btn-speed" title="Playback speed">1×</button>
+    <button type="button" class="concept__reset" data-reset>Reset demo</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <h1 class="sr-only">Sikiza Visits: a community health worker narrates a home visit and the form fills itself, with the clinic's view of incoming reports</h1>
+
+  <div class="switch" role="tablist" aria-label="View">
+    <button type="button" role="tab" data-view="phone" aria-selected="true">Rehema's phone</button>
+    <button type="button" role="tab" data-view="clinic" aria-selected="false">Clinic</button>
+  </div>
+
+  <div class="vk" id="vk" data-view="phone">
+
+    <!-- Clinic -->
+    <section class="clinic" aria-label="Clinic view">
+      <header class="clinic__top">
+        <div class="brand">
+          <span class="brand__mark" data-mark></span>
+          <div>
+            <p class="brand__name">Sikiza Visits</p>
+            <p class="brand__sub">Upendo Mama na Mtoto Clinic · Community visits</p>
+          </div>
+        </div>
+        <dl class="stats" id="stats" aria-label="Today so far"></dl>
+      </header>
+      <div class="clinic__body">
+        <aside class="inbox" aria-label="Reports from the field">
+          <p class="lbl">On the phones</p>
+          <div id="team" class="team"></div>
+          <p class="lbl lbl--gap">Reports today</p>
+          <ol class="reports" id="reports"></ol>
+        </aside>
+        <main class="report" id="report" aria-live="polite"></main>
+      </div>
+    </section>
+
+    <!-- Rehema's phone -->
+    <section class="phone-col" aria-label="Rehema's phone">
+      <div class="try">
+        <p class="lbl">Try a visit</p>
+        <div class="try__row" id="try"></div>
+      </div>
+      <div class="phone">
+        <div class="phone__cam" aria-hidden="true"></div>
+        <div class="phone__screen">
+          <div class="bar" id="statusbar"></div>
+          <div class="app" id="app"></div>
+          <nav class="nav" id="nav" aria-label="App"></nav>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sr-only" id="sr-live" aria-live="polite"></div>
+</div>
+
+</body>
+</html>

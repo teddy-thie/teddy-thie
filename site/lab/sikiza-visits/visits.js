@@ -2,13 +2,10 @@
    A community health worker narrates a home visit and the form fills itself. Everything here is invented
    and scripted, so every step can be checked. Nothing is listened to.
 
-   Rehema talks through the whole visit without being stopped. Each narration line may:
-     set     fill fields: { fieldId: [value, words heard, confidence 0–1, extra] }
-             extra: { was: old value, reported: true (the patient said it), assigned: "why it went to mother or baby" }
-     hold    a reading that can't be placed yet (whose? which unit?). It waits, unfilled, for the questions at the end.
-   At the end the app asks, one at a time, about every hold, every reading that doesn't fit, and every field not covered.
-   "answers" holds Rehema's scripted spoken replies to those questions. Only a danger sign interrupts the visit.
-   The clinic's own rules (rules below) decide referrals and flags. The app never interprets a reading itself. */
+   Rehema and the patient talk; the app listens to both. Readings come only from Rehema, the patient's and family's own words
+   fill what they can speak to (symptoms, missed doses, mood), with their words kept. Anything that can't be placed waits,
+   unfilled, for questions at the end, one at a time. Only a danger sign interrupts the visit.
+*/
 
 window.VISITS = (function () {
   var TODAY = { label: "Tuesday 12 January", clock: "10:05" };
@@ -87,7 +84,7 @@ window.VISITS = (function () {
     { id: "faith", name: "Faith Moraa", sub: "Antenatal, 32 weeks", area: "Zimmerman", status: "done", doneAt: "08:40",
       demo: false, note: "Visited at 08:40. Sent to the clinic at 08:55." },
     { id: "joyce", name: "Joyce Nduta and baby", short: "Joyce", sub: "Postnatal, day 7", area: "Kahawa West, by the chief's camp",
-      template: "postnatal", status: "next", initials: "JN",
+      template: "postnatal", status: "next", initials: "JN", speakers: { p: "Joyce" },
       about: "Joyce, 26. Second child, a boy, born in hospital on 5 January.",
       tags: ["Postnatal", "Baby, 7 days old"],
       plan: ["Mother: BP, temperature, bleeding, breastfeeding, mood", "Baby: weight, temperature, feeding, cord, yellowing", "Family planning", "Book the day-14 visit"],
@@ -95,7 +92,7 @@ window.VISITS = (function () {
       meds: ["Mother: iron and folic acid, once a day"],
       last: "Day 3 visit, 8 January: mother and baby well." },
     { id: "mzee", name: "Mzee Josephat Kiprono", short: "Mzee Josephat", sub: "BP and sugar check", area: "Githurai 45, behind the market",
-      template: "chronic", status: "later", flag: "BP higher each visit", initials: "JK",
+      template: "chronic", status: "later", flag: "BP higher each visit", initials: "JK", speakers: { p: "Mzee", f: "Ruth, his daughter" },
       about: "Josephat, 68. Lives with his daughter Ruth. High blood pressure and type 2 diabetes since 2019.",
       tags: ["Hypertension", "Type 2 diabetes"],
       plan: ["BP twice, 5 minutes apart", "Blood sugar and weight", "Feet", "Medicines: missed doses and pills left", "Refill due 14 January"],
@@ -108,30 +105,44 @@ window.VISITS = (function () {
       note: "Not part of this demo." }
   ];
 
+  /* Each visit is a conversation. r: Rehema, p: the patient, f: family (Ruth, Mzee's daughter).
+     listen   what Rehema just said she's about to check; the next reading she gives fills it
+     set      fields: [value, words heard, confidence, extra]; extra.from "p" or "f" keeps the speaker's own words
+     note     something worth keeping that isn't a reading (a number the patient gives is never used as one) */
   var V = {
     clean: {
       id: "clean", patient: "joyce", n: 1, title: "A clean visit",
-      blurb: "Joyce and her baby, no signal in the house. Rehema talks, the form fills, and it sends once she's back on the road.",
+      blurb: "Rehema and Joyce talk through the visit. Rehema says what she's checking and reads out the result; Joyce answers in her own words. No signal: it sends once Rehema is back on the road.",
       signal: "none", signalBack: 4,
       lines: [
-        { say: "Postnatal visit, day seven. Tuanze na mama.", section: "mother" },
-        { say: "BP one eighteen over seventy-six.", set: { m_bp: ["118/76", "one eighteen over seventy-six", 0.96, { assigned: "Mother: you said “tuanze na mama”." }] } },
-        { say: "Temperature thirty-six point eight.", set: { m_temp: ["36.8", "thirty-six point eight", 0.94, { assigned: "Mother: you said “tuanze na mama”." }] } },
-        { say: "Bleeding ni kawaida, hakuna clots.", set: { m_bleed: ["Normal", "bleeding ni kawaida, hakuna clots", 0.91] } },
-        { say: "Ananyonyesha vizuri, hana pain kwa breasts.", set: { m_bf: ["Going well", "ananyonyesha vizuri", 0.9] } },
-        { say: "Mama anasema analala kidogo, lakini yuko sawa.", set: { m_mood: ["Sleeps little, feels okay", "mama anasema analala kidogo, lakini yuko sawa", 0.88, { reported: true }] } },
-        { say: "Family planning tumeongea.", set: { m_fp: ["Yes", "family planning tumeongea", 0.93] } },
-        { say: "Sasa mtoto.", section: "baby" },
-        { say: "Uzito three point three kilos.", set: { b_weight: ["3.3", "three point three kilos", 0.95, { assigned: "Baby: you said “sasa mtoto”." }] } },
-        { say: "Temperature thirty-six point nine.", set: { b_temp: ["36.9", "thirty-six point nine", 0.94, { assigned: "Baby: you said “sasa mtoto”." }] } },
-        { say: "Ananyonya vizuri. Cord iko dry, clean.", set: { b_feed: ["Well", "ananyonya vizuri", 0.92], b_cord: ["Clean and dry", "cord iko dry, clean", 0.93] } },
-        { say: "Hakuna yellow kwa macho. Hakuna danger signs.", set: { b_yellow: ["No", "hakuna yellow kwa macho", 0.92], b_danger: ["None", "hakuna danger signs", 0.95] } },
-        { say: "Next visit day fourteen.", set: { next: ["Tuesday 19 January (day 14)", "next visit day fourteen", 0.93] } }
+        { r: "Habari Joyce. Leo ni day seven. Tutaanza na wewe, kisha mtoto.", section: "mother" },
+        { p: "Sawa, karibu." },
+        { r: "Nitakupima BP sasa.", listen: "m_bp" },
+        { r: "One eighteen over seventy-six. Iko sawa.", set: { m_bp: ["118/76", "one eighteen over seventy-six", 0.96] } },
+        { r: "Sasa temperature.", listen: "m_temp" },
+        { r: "Thirty-six point eight.", set: { m_temp: ["36.8", "thirty-six point eight", 0.95] } },
+        { r: "Bleeding iko aje?" },
+        { p: "Imepungua. Hakuna clots.", set: { m_bleed: ["Normal", "imepungua, hakuna clots", 0.9, { from: "p" }] } },
+        { r: "Na kunyonyesha?" },
+        { p: "Ananyonya vizuri, sina maumivu.", set: { m_bf: ["Going well", "ananyonya vizuri, sina maumivu", 0.91, { from: "p" }] } },
+        { r: "Unalala aje? Unajiskia aje?" },
+        { p: "Silali sana, lakini niko sawa.", set: { m_mood: ["Sleeps little, feels okay", "silali sana, lakini niko sawa", 0.88, { from: "p" }] } },
+        { r: "Tumeongea kuhusu family planning. Utakuja clinic tuongee zaidi.", set: { m_fp: ["Yes", "tumeongea kuhusu family planning", 0.93] } },
+        { r: "Sasa mtoto. Nitampima uzito.", section: "baby", listen: "b_weight" },
+        { r: "Three point three kilos.", set: { b_weight: ["3.3", "three point three kilos", 0.95] } },
+        { r: "Temperature yake.", listen: "b_temp" },
+        { r: "Thirty-six point nine.", set: { b_temp: ["36.9", "thirty-six point nine", 0.94] } },
+        { r: "Ananyonya mara ngapi?" },
+        { p: "Kila masaa mbili. Vizuri tu.", set: { b_feed: ["Well", "kila masaa mbili, vizuri tu", 0.9, { from: "p" }] } },
+        { r: "Cord iko dry na clean. Macho hayana yellow. Hakuna danger signs.",
+          set: { b_cord: ["Clean and dry", "cord iko dry na clean", 0.93], b_yellow: ["No", "macho hayana yellow", 0.92], b_danger: ["None", "hakuna danger signs", 0.95] } },
+        { r: "Nitarudi Tuesday ijayo, day fourteen.", set: { next: ["Tuesday 19 January (day 14)", "nitarudi Tuesday ijayo, day fourteen", 0.93] } },
+        { p: "Asante, Rehema." }
       ]
     },
     whose: {
       id: "whose", patient: "joyce", n: 2, title: "Mother or baby?",
-      blurb: "Rehema gives a temperature without saying whose it is, and a weight that can't be right. Neither stops her: the app asks about both at the end.",
+      blurb: "Rehema reads out a temperature without saying whose it is, and a baby's weight that can't be right. Neither stops the visit: the app asks about both at the end.",
       signal: "none", signalBack: 4,
       answers: {
         "hold:temp": { say: "Ya mama.", pick: 0 },
@@ -140,71 +151,90 @@ window.VISITS = (function () {
         m_fp: { say: "Ndio, tumeongea.", v: "Yes" }
       },
       lines: [
-        { say: "Postnatal visit, day seven." },
-        { say: "Temperature thirty-seven point two.",
-          hold: { key: "temp", q: "37.2 °C: whose temperature?", why: "You didn't say mother or baby, so it wasn't filled in.", heard: "temperature thirty-seven point two", at: 6,
+        { r: "Habari Joyce. Day seven leo." },
+        { p: "Habari Rehema." },
+        { r: "Thirty-seven point two.",
+          hold: { key: "temp", q: "37.2 °C: whose temperature?", why: "Rehema didn't say whose it was, and she hadn't started on mother or baby yet. So it wasn't filled in.", heard: "thirty-seven point two",
             options: [
-              { label: "Mother's", set: { m_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Mother: you said so at the end." }] } },
-              { label: "Baby's", set: { b_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Baby: you said so at the end." }] } }
+              { label: "Mother's", set: { m_temp: ["37.2", "thirty-seven point two", 0.97] } },
+              { label: "Baby's", set: { b_temp: ["37.2", "thirty-seven point two", 0.97] } }
             ] } },
-        { say: "BP ya mama one twenty over seventy-eight. Bleeding kawaida, ananyonyesha vizuri.", section: "mother",
-          set: { m_bp: ["120/78", "BP ya mama one twenty over seventy-eight", 0.95], m_bleed: ["Normal", "bleeding kawaida", 0.9], m_bf: ["Going well", "ananyonyesha vizuri", 0.9] } },
-        { say: "Mtoto: uzito thirty-one.", section: "baby", set: { b_weight: ["31", "mtoto: uzito thirty-one", 0.9] } },
-        { say: "Temperature yake thirty-six point eight. Cord clean. Hakuna yellow.",
-          set: { b_temp: ["36.8", "temperature yake thirty-six point eight", 0.93, { assigned: "Baby: you'd moved on to the baby." }], b_cord: ["Clean and dry", "cord clean", 0.92], b_yellow: ["No", "hakuna yellow", 0.92] } },
-        { say: "Ananyonya vizuri. Hakuna danger signs. Next visit day fourteen.",
-          set: { b_feed: ["Well", "ananyonya vizuri", 0.92], b_danger: ["None", "hakuna danger signs", 0.95], next: ["Tuesday 19 January (day 14)", "next visit day fourteen", 0.93] } }
+        { r: "Joyce, nitakupima BP.", section: "mother", listen: "m_bp" },
+        { r: "One twenty over seventy-eight.", set: { m_bp: ["120/78", "one twenty over seventy-eight", 0.95] } },
+        { r: "Bleeding na kunyonyesha ziko sawa?" },
+        { p: "Ndio, ziko sawa.", set: { m_bleed: ["Normal", "ndio, ziko sawa", 0.86, { from: "p" }], m_bf: ["Going well", "ndio, ziko sawa", 0.86, { from: "p" }] } },
+        { r: "Sasa nitampima mtoto uzito.", section: "baby", listen: "b_weight" },
+        { r: "Thirty-one.", set: { b_weight: ["31", "thirty-one", 0.9] } },
+        { r: "Temperature yake thirty-six point eight. Cord clean, hakuna yellow.",
+          set: { b_temp: ["36.8", "temperature yake thirty-six point eight", 0.93], b_cord: ["Clean and dry", "cord clean", 0.92], b_yellow: ["No", "hakuna yellow", 0.92] } },
+        { p: "Ananyonya vizuri sana.", set: { b_feed: ["Well", "ananyonya vizuri sana", 0.92, { from: "p" }] } },
+        { r: "Hakuna danger signs. Nitarudi day fourteen.",
+          set: { b_danger: ["None", "hakuna danger signs", 0.95], next: ["Tuesday 19 January (day 14)", "nitarudi day fourteen", 0.93] } }
       ]
     },
     danger: {
       id: "danger", patient: "joyce", n: 3, title: "A danger sign",
-      blurb: "The baby has a temperature and isn't feeding. The clinic's rule asks for a referral today, and it goes first, even on one bar of signal.",
+      blurb: "Joyce says the baby stopped feeding well yesterday, and the baby has a temperature. The clinic's rule asks for a referral today. It shows at once and goes first, even on one bar of signal.",
       signal: "weak",
       answers: {
         m_mood: { say: "Ana wasiwasi kuhusu mtoto, lakini analala.", v: "Worried about the baby, sleeping okay", reported: true },
         m_fp: { say: "Hatujaongea leo.", v: "No" }
       },
       lines: [
-        { say: "Postnatal visit, day seven. Tuanze na mama. BP one twenty-two over eighty, temperature thirty-seven.", section: "mother",
-          set: { m_bp: ["122/80", "one twenty-two over eighty", 0.95], m_temp: ["37.0", "temperature thirty-seven", 0.92, { assigned: "Mother: you said “tuanze na mama”." }] } },
-        { say: "Bleeding kawaida. Mama anasema mtoto hanyonyi vizuri tangu jana.",
-          set: { m_bleed: ["Normal", "bleeding kawaida", 0.9], m_bf: ["Some trouble", "mtoto hanyonyi vizuri tangu jana", 0.87, { reported: true }], b_feed: ["Poorly", "mtoto hanyonyi vizuri tangu jana", 0.87, { reported: true }] } },
-        { say: "Sasa mtoto. Temperature thirty-eight point four.", section: "baby",
-          set: { b_temp: ["38.4", "temperature thirty-eight point four", 0.95, { assigned: "Baby: you said “sasa mtoto”." }] } },
-        { say: "Uzito three point one. Cord clean, hakuna yellow.",
-          set: { b_weight: ["3.1", "uzito three point one", 0.94], b_cord: ["Clean and dry", "cord clean", 0.92], b_yellow: ["No", "hakuna yellow", 0.91] } },
-        { say: "Mtoto ni lethargic kidogo. Nitawapeleka clinic leo.",
-          set: { b_danger: ["Fever, poor feeding, sleepy", "mtoto ni lethargic kidogo", 0.88], next: ["Clinic today, then day 14", "nitawapeleka clinic leo", 0.9] } }
+        { r: "Habari Joyce. Tuanze na wewe. Nitakupima BP.", section: "mother", listen: "m_bp" },
+        { r: "One twenty-two over eighty.", set: { m_bp: ["122/80", "one twenty-two over eighty", 0.95] } },
+        { r: "Temperature.", listen: "m_temp" },
+        { r: "Thirty-seven.", set: { m_temp: ["37.0", "thirty-seven", 0.92] } },
+        { p: "Rehema, mtoto hanyonyi vizuri tangu jana. Analala tu.",
+          set: { b_feed: ["Poorly", "mtoto hanyonyi vizuri tangu jana", 0.88, { from: "p" }], m_bf: ["Some trouble", "mtoto hanyonyi vizuri tangu jana", 0.86, { from: "p" }] } },
+        { r: "Sawa, ngoja nimwangalie sasa hivi. Temperature yake.", section: "baby", listen: "b_temp" },
+        { r: "Thirty-eight point four.", set: { b_temp: ["38.4", "thirty-eight point four", 0.95] } },
+        { r: "Na bleeding yako iko aje?" },
+        { p: "Kawaida tu.", set: { m_bleed: ["Normal", "kawaida tu", 0.88, { from: "p" }] } },
+        { r: "Uzito wake three point one. Cord clean, hakuna yellow.",
+          set: { b_weight: ["3.1", "uzito wake three point one", 0.94], b_cord: ["Clean and dry", "cord clean", 0.92], b_yellow: ["No", "hakuna yellow", 0.91] } },
+        { r: "Mtoto ni lethargic kidogo. Joyce, tutaenda clinic leo, pamoja.",
+          set: { b_danger: ["Fever, poor feeding, sleepy", "mtoto ni lethargic kidogo", 0.88], next: ["Clinic today, then day 14", "tutaenda clinic leo", 0.9] } },
+        { p: "Sawa. Nitajiandaa sasa." }
       ]
     },
     correct: {
       id: "correct", patient: "mzee", n: 4, title: "Units and a correction",
-      blurb: "Mzee's sugar meter is set to another unit, Rehema corrects a BP out loud, and his weight doesn't match his history. The questions at the end sort out both.",
+      blurb: "Mzee and his daughter Ruth join in. He gives a BP number from the chemist, which isn't used as a reading. Ruth corrects him on missed doses. The sugar unit and his weight are sorted out at the end.",
       signal: "good",
       answers: {
         "hold:sugar": { say: "Ni mg per dL.", pick: 0 },
         weight: { say: "Nimepima tena. Sixty-four point five.", v: "64.5" }
       },
       lines: [
-        { say: "Chronic care visit. BP ya kwanza one forty-eight over ninety-four. Sorry, one fifty-eight over ninety-four.",
-          set: { bp1: ["158/94", "sorry, one fifty-eight over ninety-four", 0.95, { was: "148/94", spoken: true }] } },
-        { say: "Sugar one forty.",
-          hold: { key: "sugar", q: "Sugar 140: which unit?", why: "140 can't be a reading in mmol/L, so it wasn't filled in. Meters set to mg/dL show numbers like this.", heard: "sugar one forty", at: 9,
+        { r: "Habari Mzee. Nitakupima BP mara mbili leo. Ya kwanza sasa.", listen: "bp1" },
+        { r: "One forty-eight over ninety-four. Sorry, one fifty-eight over ninety-four.", set: { bp1: ["158/94", "sorry, one fifty-eight over ninety-four", 0.95, { was: "148/94", spoken: true }] } },
+        { p: "Kwa chemist walisema BP yangu ni one forty wiki iliyopita.",
+          note: "A chemist measured his BP at 140 last week, he says. Not used as a reading." },
+        { r: "Sawa, asante. Sasa sugar.", listen: "sugar" },
+        { r: "One forty.",
+          hold: { key: "sugar", q: "Sugar 140: which unit?", why: "140 can't be a reading in mmol/L, so it wasn't filled in. Meters set to mg/dL show numbers like this.", heard: "one forty",
             options: [
-              { label: "mg/dL, so 7.8 mmol/L", set: { sugar: ["7.8", "sugar one forty (mg/dL)", 0.97, { was: "140 mg/dL", fixed: true }] } }
+              { label: "mg/dL, so 7.8 mmol/L", set: { sugar: ["7.8", "one forty (mg/dL)", 0.97, { was: "140 mg/dL", fixed: true }] } }
             ] } },
-        { say: "Uzito seventy-one.", set: { weight: ["71", "uzito seventy-one", 0.88] } },
-        { say: "Miguu haijavimba. Foot check, hakuna sores.", set: { swell: ["No", "miguu haijavimba", 0.92], feet: ["No sores", "foot check, hakuna sores", 0.91] } },
-        { say: "Mzee anasema alisahau dawa siku tatu wiki hii, na ana headache asubuhi.",
-          set: { missed: ["3 days this week", "alisahau dawa siku tatu wiki hii", 0.9, { reported: true }], symptoms: ["Headaches in the morning", "ana headache asubuhi", 0.89, { reported: true }] } },
-        { say: "Amlodipine imebaki four tablets, Metformin ten.", set: { pills: ["Amlodipine 4, Metformin 10", "Amlodipine imebaki four tablets, Metformin ten", 0.9] } },
-        { say: "BP ya pili one fifty-two over ninety-two. Next visit after two weeks.",
-          set: { bp2: ["152/92", "BP ya pili one fifty-two over ninety-two", 0.95], next: ["Tuesday 26 January", "next visit after two weeks", 0.91] } }
+        { r: "Simama kwa mizani tafadhali.", listen: "weight" },
+        { r: "Seventy-one.", set: { weight: ["71", "seventy-one", 0.88] } },
+        { r: "Miguu haijavimba, na hakuna sores.", set: { swell: ["No", "miguu haijavimba", 0.92], feet: ["No sores", "hakuna sores", 0.91] } },
+        { r: "Mzee, umekuwa ukimeza dawa kila siku?" },
+        { p: "Eeh… nimesahau siku moja ama mbili.", set: { missed: ["1 or 2 days", "nimesahau siku moja ama mbili", 0.82, { from: "p" }] } },
+        { f: "Ni siku tatu wiki hii. Mimi ndiye humkumbusha.", set: { missed: ["3 days this week", "ni siku tatu wiki hii", 0.9, { from: "f" }] } },
+        { r: "Na unajiskia aje siku hizi?" },
+        { p: "Kichwa kinauma asubuhi.", set: { symptoms: ["Headaches in the morning", "kichwa kinauma asubuhi", 0.9, { from: "p" }] } },
+        { r: "Wacha nihesabu dawa. Amlodipine four, Metformin ten.", set: { pills: ["Amlodipine 4, Metformin 10", "Amlodipine four, Metformin ten", 0.9] } },
+        { r: "BP ya pili sasa.", listen: "bp2" },
+        { r: "One fifty-two over ninety-two.", set: { bp2: ["152/92", "one fifty-two over ninety-two", 0.95] } },
+        { r: "Nitarudi baada ya wiki mbili, Tuesday ishirini na sita.", set: { next: ["Tuesday 26 January", "baada ya wiki mbili", 0.91] } },
+        { f: "Asante sana, Rehema." }
       ]
     },
     sync: {
       id: "sync", patient: "mzee", n: 5, title: "Sync trouble",
-      blurb: "Two visits waiting on a weak signal. One sends, one drops halfway, and then the clinic's record disagrees with hers.",
+      blurb: "Two visits waiting on a weak signal. One sends, one drops halfway, and then the clinic's record disagrees with Rehema's.",
       signal: "weak", startAt: "sync"
     }
   };
@@ -215,8 +245,8 @@ window.VISITS = (function () {
     bp1: { v: "158/94", c: 0.99, st: "checked" }, bp2: { v: "152/92", c: 0.99, st: "checked" },
     sugar: { v: "7.8", c: 0.99, st: "checked" }, weight: { v: "64.5", c: 0.99, st: "changed", was: "71" },
     swell: { v: "No", c: 0.99, st: "checked" }, feet: { v: "No sores", c: 0.99, st: "checked" },
-    symptoms: { v: "Headaches in the morning", c: 0.99, st: "checked", reported: true },
-    missed: { v: "3 days this week", c: 0.99, st: "checked", reported: true },
+    symptoms: { v: "Headaches in the morning", c: 0.99, st: "checked", from: "p", quote: "Kichwa kinauma asubuhi." },
+    missed: { v: "3 days this week", c: 0.99, st: "checked", from: "f", quote: "Ni siku tatu wiki hii. Mimi ndiye humkumbusha.", also: "Mzee said 1 or 2 days" },
     pills: { v: "Amlodipine 4, Metformin 10", c: 0.99, st: "checked" }, next: { v: "Tuesday 26 January", c: 0.99, st: "checked" }
   };
   var CONFLICT = {

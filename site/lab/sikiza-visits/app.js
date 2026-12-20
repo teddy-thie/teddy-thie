@@ -41,13 +41,23 @@
 
   /* ---------- Voice ---------- */
   var SKIP = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandpa|Grandma|Rocko|Eddy|Reed|Daniel|Rishi|Aaron|Arthur|Gordon|Oliver|Thomas|Guy|Ryan|David|Mark|George|Male/i;
-  var voice = null;
+  var voice = null, voices = { p: null, pm: null, f: null };
+  var MALE = /Daniel|Rishi|Aaron|Arthur|Gordon|Oliver|Thomas|Google UK English Male|Microsoft (David|Mark|George|Guy|Ryan)|\bMale\b/i;
+  var JOKE = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandpa|Grandma|Rocko|Eddy|Reed/i;
   function pickVoice() {
     if (!window.speechSynthesis) return;
-    var list = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^(en|sw)/i.test(v.lang) && !SKIP.test(v.name); });
-    var tests = [function (v) { return /^(en-KE|sw)/i.test(v.lang); }, function (v) { return /Tessa/.test(v.name); },
-      function (v) { return /Karen|Moira|Libby|Sonia|Google UK English Female/.test(v.name); }, function (v) { return /en-GB/.test(v.lang); }, function () { return true; }];
-    for (var i = 0; i < tests.length && !voice; i++) for (var j = 0; j < list.length; j++) if (tests[i](list[j])) { voice = list[j]; break; }
+    var all = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^(en|sw)/i.test(v.lang) && !JOKE.test(v.name); });
+    var women = all.filter(function (v) { return !SKIP.test(v.name); }), men = all.filter(function (v) { return MALE.test(v.name); });
+    function find(pool, tests, not) {
+      for (var i = 0; i < tests.length; i++) for (var j = 0; j < pool.length; j++) if (not.indexOf(pool[j]) < 0 && tests[i](pool[j])) return pool[j];
+      return null;
+    }
+    var any = function () { return true; };
+    voice = find(women, [function (v) { return /^(en-KE|sw)/i.test(v.lang); }, function (v) { return /Tessa/.test(v.name); },
+      function (v) { return /Karen|Moira|Libby|Sonia|Google UK English Female/.test(v.name); }, function (v) { return /en-GB/.test(v.lang); }, any], []);
+    voices.p = find(women, [function (v) { return /Samantha|Shelley|Sandy|Flo|Zira|Aria|Jenny|Google US English/.test(v.name); }, any], [voice]) || voice;
+    voices.f = find(women, [function (v) { return /Moira|Karen|Kate|Serena/.test(v.name); }, any], [voice, voices.p]) || voices.p;
+    voices.pm = find(men, [function (v) { return /^(en-KE|en-IN|en-ZA)/i.test(v.lang); }, function (v) { return /Daniel|Google UK English Male/.test(v.name); }, any], []) || null;
   }
   if (window.speechSynthesis) { pickVoice(); if ("onvoiceschanged" in window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pickVoice; }
 
@@ -68,12 +78,18 @@
       })();
     });
   }
-  function speak(text, tok) {
+  function voiceFor(who) {
+    if (who === "f") return { v: voices.f, pitch: 1.08 };
+    if (who === "p") return V && V.pid === "mzee" ? (voices.pm ? { v: voices.pm, pitch: 0.92 } : { v: voices.p, pitch: 0.7 }) : { v: voices.p, pitch: 1.05 };
+    return { v: voice, pitch: 1 };
+  }
+  function speak(text, tok, who) {
     var syn = window.speechSynthesis, est = lineSec(text);
     if (!sound || !syn || V.skip || !(syn.getVoices() || []).length) return wait(est, tok);
     return new Promise(function (res, rej) {
-      var u = new SpeechSynthesisUtterance(text);
-      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      var u = new SpeechSynthesisUtterance(text), vf = voiceFor(who);
+      if (vf.v) { u.voice = vf.v; u.lang = vf.v.lang; }
+      u.pitch = vf.pitch;
       u.rate = speed > 1 ? 1.45 : 1.0;
       var done = false, last = performance.now(), spoken = 0, limit = est * 2.2 + 3;
       function fin(ok) {
@@ -107,11 +123,22 @@
   }
 
   /* ---------- Fields, rules and checks ---------- */
-  function setField(fields, id, arr, at) {
+  function speaker(pid, who) { var p = pat(pid); return who === "r" || !who ? D.WORKER.first : (p.speakers && p.speakers[who]) || "Patient"; }
+  function setField(fields, id, arr, at, quote, pid) {
     var x = arr[3] || {};
     var old = fields[id];
-    fields[id] = { v: arr[0], heard: arr[1], c: arr[2], at: at || 0, st: "heard", was: x.was || null, reported: !!x.reported, assigned: x.assigned || null, fixed: !!x.fixed, spoken: !!x.spoken };
-    if (old && !x.was && old.v !== arr[0]) fields[id].was = old.v;
+    var rec = { v: arr[0], heard: arr[1], c: arr[2], at: at || 0, st: "heard", was: x.was || null, reported: !!x.reported, assigned: x.assigned || null, fixed: !!x.fixed, spoken: !!x.spoken,
+      from: x.from || null, who: x.from && pid ? speaker(pid, x.from) : null, quote: x.from ? quote || arr[1] : null };
+    if (old && !x.was && old.v !== arr[0]) {
+      if (x.from && old.from && old.from !== x.from) rec.also = old.who + " said “" + old.quote + "”";
+      else rec.was = old.v;
+    }
+    fields[id] = rec;
+  }
+  function saidBy(v) {
+    if (v.from) return v.who.split(",")[0] + ": “" + v.quote + "”" + (v.also ? " · " + v.also : "");
+    if (v.reported) return "Said by the patient";
+    return null;
   }
   function rulesFor(pid, fields) {
     var p = pat(pid);
@@ -152,7 +179,7 @@
   function scriptedFields(vid) {
     var out = {};
     D.V[vid].lines.forEach(function (l) {
-      Object.keys(l.set || {}).forEach(function (k) { setField(out, k, l.set[k]); });
+      Object.keys(l.set || {}).forEach(function (k) { setField(out, k, l.set[k], 0, l.r || l.p || l.f, D.V[vid].patient); });
       if (l.hold) { var o = l.hold.options[0]; Object.keys(o.set || {}).forEach(function (k) { setField(out, k, o.set[k]); }); }
     });
     Object.keys(out).forEach(function (k) { out[k].st = "checked"; });
@@ -255,10 +282,10 @@
   function scrConsent(pid) {
     var p = pat(pid), who = p.short.split(" ")[0] === "Mzee" ? "Mzee" : p.short;
     return '<div class="scr"><div class="top"><button type="button" class="back" data-open="' + pid + '" aria-label="Back to the patient">' + IC.back + '</button><div><p class="top__t">Before you start</p><p class="top__s">' + esc(p.name) + '</p></div></div>' +
-      '<div class="consent"><p class="lbl">Ask, out loud</p><p class="consent__say">“' + esc(who) + ', nitarekodi sauti yangu nikijaza fomu ya leo. Rekodi inafutwa nikimaliza. Ni sawa?”</p>' +
-      '<p class="consent__en">' + esc(who) + ', I\'ll record my voice while I fill in today\'s form. The recording is deleted when I finish. Is that okay?</p>' +
-      '<ul><li>' + IC.check + '<span>Only your voice fills the form. Anything the patient says goes in as something they said.</span></li>' +
-      '<li>' + IC.check + '<span>Pause any time for a private conversation.</span></li>' +
+      '<div class="consent"><p class="lbl">Ask, out loud</p><p class="consent__say">“' + esc(who) + ', nitarekodi mazungumzo yetu nikijaza fomu ya leo. Rekodi inafutwa nikimaliza. Ni sawa?”</p>' +
+      '<p class="consent__en">' + esc(who) + ', I\'ll record our conversation while I fill in today\'s form. The recording is deleted when I finish. Is that okay?</p>' +
+      '<ul><li>' + IC.check + '<span>Readings come only from you. What ' + esc(who) + ' says goes in as their own words, quoted.</span></li>' +
+      '<li>' + IC.check + '<span>Only what the form asks for is kept. Everything else is deleted with the recording.</span></li><li>' + IC.check + '<span>Pause any time. ' + esc(who) + ' can ask you to stop.</span></li>' +
       '<li>' + IC.check + '<span>The recording is deleted when you submit. Only the form is kept.</span></li></ul></div>' +
       '<div class="cta"><button type="button" class="btn" data-record="' + pid + '">' + esc(who) + ' agreed. Start recording</button>' +
       '<button type="button" class="btn btn--ghost" data-byhand="' + pid + '">Fill the form by hand</button></div></div>';
@@ -267,45 +294,65 @@
   /* Recording */
   function fieldRow(f, v, live) {
     if (!v) return '<div class="fl"><span class="fl__k">' + esc(f.label) + '</span><span class="fl__v empty">—</span></div>';
-    var meta = [];
-    if (v.reported) meta.push("Said by the patient");
+    var meta = [], said = saidBy(v);
+    if (said) meta.push(said);
     if (v.assigned) meta.push(v.assigned);
-    if (v.fixed && v.was) meta.push("You fixed this when asked");
-    if (v.spoken && v.was) meta.push("You corrected this out loud");
+    if (v.fixed && v.was) meta.push("Fixed when asked");
+    if (v.spoken && v.was) meta.push("Corrected out loud");
     if (v.st === "asked") meta.push(v.was ? "Fixed at the end" : "Answered at the end");
     else if (live && V && checksFor(V.pid, V.fields).some(function (c) { return c.f.id === f.id; })) meta.push("Doesn't fit. Asked at the end");
-    else if (!v.reported && !v.assigned && v.c < 0.85) meta.push("Heard “" + v.heard + "” · " + Math.round(v.c * 100) + "% sure");
+    else if (!said && !v.assigned && v.c < 0.85) meta.push("Heard “" + v.heard + "” · " + Math.round(v.c * 100) + "% sure");
     var red = live && V && urgentRule(V.pid, V.fields) && /b_temp|b_feed|b_danger/.test(f.id) && (f.id !== "b_temp" || parseFloat(v.v) >= 37.5) && (f.id !== "b_feed" || v.v === "Poorly");
-    return '<div class="fl' + (v.reported ? " fl--rep" : "") + (red ? " fl--red" : "") + '" data-fl="' + f.id + '"><span class="fl__k">' + esc(f.label) + '</span><span class="fl__v">' + (v.was ? '<s>' + esc(v.was) + '</s>' : "") + esc(v.v) + (f.unit && f.kind !== "text" ? ' <small>' + esc(f.unit) + '</small>' : "") + '</span>' +
+    return '<div class="fl' + (v.from ? " fl--rep" : "") + (red ? " fl--red" : "") + '" data-fl="' + f.id + '"><span class="fl__k">' + esc(f.label) + '</span><span class="fl__v">' + (v.was ? '<s>' + esc(v.was) + '</s>' : "") + esc(v.v) + (f.unit && f.kind !== "text" ? ' <small>' + esc(f.unit) + '</small>' : "") + '</span>' +
       (meta.length ? '<span class="fl__m">' + esc(meta.join(" · ")) + '</span>' : "") + '</div>';
+  }
+  function fieldById(tpl, id) { return allFields(tpl).filter(function (f) { return f.id === id; })[0]; }
+  function fillChip(tpl, id, v) {
+    var f = fieldById(tpl, id);
+    return '<span class="fill">' + esc(f.label) + ': ' + esc(v.v) + (f.unit && f.kind !== "text" && f.kind !== "choice" ? " " + esc(f.unit) : "") + '</span>';
+  }
+  function chatHtml(tpl) {
+    return V.chat.map(function (m, i) {
+      var live = i === V.chat.length - 1 && m.live;
+      var extras = (m.fills || []).map(function (x) { return x; }).join("") + (m.extra || "");
+      return '<div class="msg msg--' + m.who + '"><span class="msg__who">' + esc(m.name) + '</span><p class="msg__b"' + (live ? ' id="chat-live"' : "") + '>' + esc(live ? m.shown || "" : m.text) + (live ? '<span class="caret"></span>' : "") + '</p>' + (extras ? '<div class="msg__x">' + extras + '</div>' : "") + '</div>';
+    }).join("");
   }
   function scrRecord() {
     if (!V) return "";
     var p = pat(V.pid), tpl = tplOf(p);
-    var miss = missingFor(V.pid, V.fields);
-    var need = miss.length ? miss.map(function (f) { return '<span class="chip">' + esc(shortLabel(f, tpl)) + '</span>'; }).join("") : '<span class="need__done">All covered ✓</span>';
+    var miss = missingFor(V.pid, V.fields), filled = allFields(tpl).length - miss.length;
     var ur = urgentRule(V.pid, V.fields), soft = softRules(V.pid, V.fields);
-    var rule = ur ? '<div class="rule"><b>Clinic rule: ' + esc(ur.title.toLowerCase()) + '</b><p>' + esc(ur.why) + '</p></div>' :
-      soft.length ? '<div class="rule rule--soft"><b>' + esc(soft[0].title) + '</b><p>' + esc(soft[0].why) + '</p></div>' : "";
-    var secs = tpl.sections.map(function (s) {
-      return '<div class="sec' + (V.section === s.id ? " sec--now" : "") + '"><p class="sec__t">' + esc(s.title) + '</p>' + s.fields.map(function (f) { return fieldRow(f, V.fields[f.id], true); }).join("") + '</div>';
-    }).join("");
+    var rule = !ur && soft.length ? '<div class="rule rule--soft"><b>' + esc(soft[0].title) + '</b><p>' + esc(soft[0].why) + '</p></div>' : "";
+    var urgent = ur ? '<div class="rule rule--top"><b>Clinic rule: ' + esc(ur.title.toLowerCase()) + '</b><p>' + esc(ur.why) + '</p></div>' : "";
     var later = V.holds.map(function (h) { return h.q; }).concat(checksFor(V.pid, V.fields).map(function (c) { var v = V.fields[c.f.id]; return c.f.label + ": " + v.v + " " + (c.f.unit || "") + "?"; }));
-    var ask = later.length ? '<div class="later"><p class="lbl">Asked at the end</p><ul>' + later.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul><p class="later__n">She keeps talking. These wait until she\'s done.</p></div>' : "";
-    var hint = p.template === "postnatal" ? "Say “mama” or “mtoto” and readings go to that person until you switch." : "Say “sorry” and the new number replaces the old one.";
+    var listening = V.listen ? '<span class="lis on">Listening for: ' + esc(shortLabel(fieldById(tpl, V.listen), tpl)) + '</span>' : '<span class="lis">Listening to the conversation</span>';
+    var bar = '<div class="rbar"><button type="button" class="rbar__b' + (V.tab === "form" ? "" : " on") + '" data-rtab="chat">Conversation</button><button type="button" class="rbar__b' + (V.tab === "form" ? " on" : "") + '" data-rtab="form">Form · ' + filled + ' of ' + allFields(tpl).length + '</button></div>' +
+      '<div class="rcount"><button type="button" class="chip" data-rtab="form">' + (miss.length ? miss.length + " still needed" : "All covered ✓") + '</button>' + (later.length ? '<span class="chip chip--check">' + later.length + ' for the end</span>' : "") + (V.notes.length ? '<span class="chip">' + V.notes.length + ' note' + (V.notes.length > 1 ? "s" : "") + '</span>' : "") + '</div>';
+    var body;
+    if (V.tab === "form") {
+      var need = miss.length ? '<div class="need">' + miss.map(function (f) { return '<span class="chip">' + esc(shortLabel(f, tpl)) + '</span>'; }).join("") + '</div>' : "";
+      var ask = later.length ? '<div class="later"><p class="lbl">Asked at the end</p><ul>' + later.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>' : "";
+      var notes = V.notes.length ? '<div class="later later--note"><p class="lbl">Notes from the conversation</p><ul>' + V.notes.map(function (n) { return '<li>' + esc(n.text) + '</li>'; }).join("") + '</ul></div>' : "";
+      body = need + ask + notes + tpl.sections.map(function (s) {
+        return '<div class="sec' + (V.section === s.id ? " sec--now" : "") + '"><p class="sec__t">' + esc(s.title) + '</p>' + s.fields.map(function (f) { return fieldRow(f, V.fields[f.id], true); }).join("") + '</div>';
+      }).join("");
+    } else {
+      body = '<div class="chat" id="chat">' + (V.chat.length ? chatHtml(tpl) : '<p class="chat__empty">Talk as you normally would. Say what you\'re about to check, then read out the result.</p>') + '</div>';
+    }
+    var end = V.finished ? '<p class="chat__end">' + esc(V.line) + '</p>' : "";
     return '<div class="rec"><div class="rec__top"><div class="rec__row"><span class="rec__who">' + esc(tpl.name) + ' · ' + esc(p.short) + '</span><span class="rec__time"><span class="rec__dot' + (V.paused ? " paused" : "") + '" id="recdot"></span><span id="rectime">' + fmt(V.t) + '</span></span></div>' +
-      '<div class="wave" id="wave" aria-hidden="true">' + new Array(28).join("<i></i>") + '</div>' +
-      '<p class="rec__line" id="recline" aria-live="polite">' + esc(V.line || "") + '</p><p class="rec__hint">' + esc(hint) + '</p>' +
-      '<div class="rec__ctrl"><button type="button" id="btn-recpause">' + (V.paused ? "Resume" : "Pause") + '</button><button type="button" id="btn-recdone" class="' + (V.finished ? "done" : "") + '">' + (V.finished ? nextLabel() : "Finish early") + '</button></div></div>' +
-      '<div class="rec__body"><p class="lbl">Still needed</p><div class="need" id="need">' + need + '</div>' + rule + ask + '<div id="secs">' + secs + '</div></div></div>';
+      '<div class="wave" id="wave" aria-hidden="true">' + new Array(28).join("<i></i>") + '</div>' + listening +
+      '<div class="rec__ctrl"><button type="button" id="btn-recpause">' + (V.paused ? "Resume" : "Pause") + '</button><button type="button" id="btn-recdone" class="' + (V.finished ? "done" : "") + '">' + (V.finished ? nextLabel() : "Finish early") + '</button></div>' + urgent + '</div>' +
+      '<div class="rec__body">' + rule + bar + body + end + '</div></div>';
   }
-  /* Repaint only the parts of the recording screen that change, so the playing line isn't interrupted. */
+  /* Repaint the recording screen; the line being spoken keeps revealing because its timer looks it up by id. */
   function refreshRecord(flashIds) {
     if (G.route.name !== "record" || !V) return;
-    var line = $("recline") ? $("recline").innerHTML : "";
+    var keep = $("app").scrollTop, atEnd = $("app").scrollHeight - keep - $("app").clientHeight < 80;
     $("app").innerHTML = scrRecord();
-    if ($("recline")) $("recline").innerHTML = line;
-    (flashIds || []).forEach(function (id) { var el = document.querySelector('[data-fl="' + id + '"]'); if (el) { el.classList.add("flash"); el.scrollIntoView({ block: "nearest" }); } });
+    (flashIds || []).forEach(function (id) { var el = document.querySelector('[data-fl="' + id + '"]'); if (el) el.classList.add("flash"); });
+    $("app").scrollTop = V.tab === "form" ? keep : (atEnd || !keep ? $("app").scrollHeight : keep);
   }
 
   /* ---------- Playing a visit ---------- */
@@ -314,7 +361,8 @@
     if (sound && window.speechSynthesis) { try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {} pickVoice(); }
     var vis = D.V[vid];
     G.signal = vis.signal || G.signal;
-    V = { pid: pid, vid: vid, token: 1, t: 0, fields: {}, section: null, line: "", paused: false, skip: false, holds: [], answers: vis.answers || {}, finished: false, ended: false, referred: false, byHand: false };
+    V = { pid: pid, vid: vid, token: 1, t: 0, fields: {}, section: null, line: "", paused: false, skip: false, holds: [], answers: vis.answers || {}, finished: false, ended: false, referred: false, byHand: false,
+      chat: [], notes: [], listen: null, tab: "chat" };
     go("record");
     run(V.token);
   }
@@ -336,26 +384,31 @@
     }, 110);
   }
   async function playLine(line, tok) {
-    if (line.section) { V.section = line.section; refreshRecord(); }
-    V.line = "";
-    var el = $("recline"), words = line.say.split(" "), start = performance.now(), dur = lineSec(line.say) * 1000;
+    var who = line.r ? "r" : line.p ? "p" : "f", text = line.r || line.p || line.f, tpl = tplOf(pat(V.pid));
+    if (line.section) V.section = line.section;
+    var m = { who: who, name: speaker(V.pid, who), text: text, shown: "", live: true, fills: [], extra: "" };
+    V.chat.push(m);
+    if (line.listen) V.listen = line.listen;
+    refreshRecord();
+    var words = text.split(" "), start = performance.now(), dur = lineSec(text) * 1000;
     var rev = setInterval(function () {
-      var e = $("recline"); if (!e || !V) return;
+      if (!V) return;
       var n = Math.min(words.length, Math.max(1, Math.round((performance.now() - start) * speed / dur * words.length)));
-      e.innerHTML = esc(words.slice(0, n).join(" ")) + (n < words.length ? '<span class="caret"></span>' : "");
+      m.shown = words.slice(0, n).join(" ");
+      var e = $("chat-live"); if (e) e.innerHTML = esc(m.shown) + '<span class="caret"></span>';
     }, 70);
     wave(true);
-    try { await speak(line.say, tok); } finally { clearInterval(rev); wave(false); }
+    try { await speak(text, tok, who); } finally { clearInterval(rev); wave(false); }
     guard(tok);
-    V.line = line.say;
-    if ($("recline")) $("recline").textContent = line.say;
+    m.live = false;
     var ids = Object.keys(line.set || {});
-    ids.forEach(function (k) { setField(V.fields, k, line.set[k], V.t); });
-    if (ids.length) refreshRecord(ids);
+    ids.forEach(function (k) { setField(V.fields, k, line.set[k], V.t, text, V.pid); m.fills.push(fillChip(tpl, k, V.fields[k])); if (V.listen === k) V.listen = null; });
+    if (line.note) { V.notes.push({ who: who, text: line.note, quote: text }); m.extra += '<span class="fill fill--note">Kept as a note, not a reading</span>'; }
+    if (line.hold) { V.holds.push(Object.assign({}, line.hold, { at: V.t })); m.extra += '<span class="fill fill--end">Not placed: asked at the end</span>'; if (V.listen) V.listen = null; }
     var ur = urgentRule(V.pid, V.fields);
-    if (ur && !V.urgentShown) { V.urgentShown = true; $("sr-live").textContent = "Clinic rule: " + ur.title; refreshRecord(); }
-    if (line.hold) { V.holds.push(Object.assign({ at: V.t }, line.hold, { at: V.t })); refreshRecord(); }
-    await wait(0.6, tok);
+    if (ur && !V.urgentShown) { V.urgentShown = true; $("sr-live").textContent = "Clinic rule: " + ur.title; }
+    refreshRecord(ids);
+    await wait(0.5, tok);
   }
   async function run(tok) {
     try {
@@ -363,9 +416,9 @@
       var lines = D.V[V.vid].lines;
       for (var i = 0; i < lines.length; i++) { guard(tok); await playLine(lines[i], tok); }
       V.finished = true;
-      V.line = stepsLeft() ? "That's everything. A few quick questions next, one at a time." : "That's everything. Nothing to ask: check the form, then submit.";
+      V.listen = null;
+      V.line = stepsLeft() ? "That's the visit. A few quick questions next, one at a time." : "That's the visit. Nothing to ask: check the form, then submit.";
       refreshRecord();
-      if ($("recline")) $("recline").textContent = V.line;
     } catch (e) { if (e !== STOP) throw e; }
   }
 
@@ -511,17 +564,18 @@
         var v = f[x.id];
         if (G.route.edit === x.id) return '<div class="chk">' + '<span class="chk__k">' + esc(x.label) + '</span>' + editor(x, v) + '</div>';
         var meta = [];
-        if (v.reported) meta.push("Said by the patient");
+        var sb = saidBy(v); if (sb) meta.push(sb);
         if (v.st === "changed") meta.push("Changed by you");
         else if (v.st === "skipped") meta.push("Marked as not checked");
         else if (v.st === "asked") meta.push(v.was ? "Fixed at the end" : "Answered at the end");
         else if (v.fixed || v.spoken) meta.push("Fixed while recording");
         else if (v.st === "checked") meta.push("Checked by you");
-        else if (!V.byHand) meta.push("Heard “" + v.heard + "”");
+        else if (!V.byHand && !v.from) meta.push("Heard “" + v.heard + "”");
         return '<button type="button" class="rvf' + (v.reported ? " rvf--rep" : "") + '" data-edit="' + x.id + '"><span class="rvf__k">' + esc(x.label) + '</span><span class="rvf__v">' + (v.was ? '<s>' + esc(v.was) + '</s>' : "") + esc(v.v) + (x.unit && x.kind !== "text" && v.st !== "skipped" ? " " + esc(x.unit) : "") + '</span>' + (meta.length ? '<span class="rvf__m">' + esc(meta.join(" · ")) + '</span>' : "") + '</button>';
       }).join("");
     });
-    html += V.byHand ? "" : '<p class="note">' + IC.info + '<span>The recording is deleted when you submit. Only this form is kept, with a note that it was filled by voice and checked by you.</span></p>';
+    if (V.notes && V.notes.length) html += '<p class="rv-h">Notes from the conversation</p>' + V.notes.map(function (n) { return '<div class="rvf rvf--note"><span class="rvf__k">' + esc(n.text) + '</span><span class="rvf__m">' + esc(speaker(V.pid, n.who).split(",")[0]) + ': “' + esc(n.quote) + '”</span></div>'; }).join("");
+    html += V.byHand ? "" : '<p class="note">' + IC.info + '<span>The recording is deleted when you submit. Only this form is kept: the fields, the words patients said that filled them, and the notes.</span></p>';
     html += '<div class="cta"><button type="button" class="btn" data-submit' + (open ? " disabled" : "") + '>' + (open ? "Check " + open + " thing" + (open > 1 ? "s" : "") + " first" : "Submit visit") + '</button></div>';
     return '<div class="scr">' + html + '</div>';
   }
@@ -542,7 +596,7 @@
     var flags = [];
     if (ur) flags.push({ kind: "urgent", text: ur.title });
     soft.forEach(function (r) { flags.push({ kind: "review", text: r.title }); });
-    var item = { id: "q" + Date.now(), pid: V.pid, label: p.name, type: tpl.name, fields: JSON.parse(JSON.stringify(f)), flags: flags, changed: changed, total: total,
+    var item = { id: "q" + Date.now(), pid: V.pid, label: p.name, type: tpl.name, fields: JSON.parse(JSON.stringify(f)), notes: (V.notes || []).map(function (n) { return { text: n.text, quote: n.quote, who: speaker(V.pid, n.who) }; }), flags: flags, changed: changed, total: total,
       state: "waiting", pct: 0, urgent: !!ur, byHand: V.byHand, doneAt: hhmm(G.clock + Math.max(4, Math.round(V.t / 60) + 3)) };
     G.clock += Math.max(8, Math.round(V.t / 60) + 6);
     G.queue.push(item);
@@ -633,7 +687,7 @@
 
   /* ---------- Clinic ---------- */
   function receive(item) {
-    var r = { id: item.id, time: item.sentAt, patient: item.label, type: item.type, by: D.WORKER.name, flags: item.flags.slice(), changed: item.changed, total: item.total,
+    var r = { id: item.id, time: item.sentAt, patient: item.label, type: item.type, by: D.WORKER.name, flags: item.flags.slice(), changed: item.changed, total: item.total, notes: item.notes || [],
       fields: item.fields, pid: item.pid, byHand: item.byHand, fresh: true, doneAt: item.doneAt };
     if (item.resolved === "both") r.flags.push({ kind: "review", text: "Pill count doesn't match the refill on 11 January. Check with Ruth." });
     if (item.resolved === "clinic") r.note = "Rehema dropped her pill count in favour of the clinic's refill on 11 January.";
@@ -691,7 +745,8 @@
         var v = r.fields[f.id];
         if (!v) return '<div class="rf"><span class="rf__k">' + esc(f.label) + '</span><p class="rf__v" style="color:var(--faint);font-weight:400">Not recorded</p></div>';
         var n = [];
-        if (v.reported) n.push("Said by the patient");
+        if (v.from) n.push(esc(v.who) + ': “' + esc(v.quote) + '”' + (v.also ? " · " + esc(v.also) : ""));
+        else if (v.reported) n.push("Said by the patient, as Rehema relayed it");
         if (v.was) n.push('Was <s>' + esc(v.was) + '</s>, ' + (v.spoken ? "corrected out loud" : v.st === "asked" || v.fixed ? "fixed when asked at the end" : "changed at review"));
         else if (v.st === "asked") n.push("Added when asked at the end");
         else if (v.st === "changed") n.push("Changed at review");
@@ -701,7 +756,8 @@
         return '<div class="rf' + (red ? " rf--red" : amb ? " rf--flag" : "") + '"><span class="rf__k">' + esc(f.label) + '</span><p class="rf__v">' + esc(v.v) + (f.unit && f.kind !== "text" && v.st !== "skipped" ? " " + esc(f.unit) : "") + '</p>' + (n.length ? '<p class="rf__n">' + n.join(" · ") + '</p>' : "") + '</div>';
       }).join("") + '</div></div>';
     });
-    html += '<p class="rep__foot">' + IC.info.replace("<svg", '<svg width="14" height="14"') + (r.byHand ? "Typed in by the health worker." : "The recording was deleted on the phone when Rehema submitted. Only this form was sent.") + '</p>';
+    if (r.notes && r.notes.length) html += '<div class="rep__sec"><h3>Notes from the conversation</h3>' + r.notes.map(function (n) { return '<div class="rf" style="margin-bottom:8px"><p class="rf__v" style="font-weight:500">' + esc(n.text) + '</p><p class="rf__n">' + esc(n.who.split(",")[0]) + ': “' + esc(n.quote) + '”</p></div>'; }).join("") + '</div>';
+    html += '<p class="rep__foot">' + IC.info.replace("<svg", '<svg width="14" height="14"') + (r.byHand ? "Typed in by the health worker." : "Filled from the conversation and checked by Rehema. The recording was deleted on her phone when she submitted; only this form was sent.") + '</p>';
     el.innerHTML = html;
   }
 
@@ -758,11 +814,12 @@
     var t = e.target.closest("button, [data-open]");
     if (!t) return;
     var d = t.dataset;
-    if (d.go) { if (d.go === "today" && G.route.name === "review" && V && !V.ended) { stopVisit(); V = null; } go(d.go); }
+    if (d.rtab) { if (V) { V.tab = d.rtab; refreshRecord(); if (d.rtab === "chat") $("app").scrollTop = $("app").scrollHeight; } }
+    else if (d.go) { if (d.go === "today" && G.route.name === "review" && V && !V.ended) { stopVisit(); V = null; } go(d.go); }
     else if (d.open) go("profile", { pid: d.open });
     else if (d.consent) { if (!G.armed || D.V[G.armed].patient !== d.consent) G.armed = d.vid; go("consent", { pid: d.consent }); }
     else if (d.record) startVisit(d.record, G.armed && D.V[G.armed].patient === d.record ? G.armed : (d.record === "joyce" ? "clean" : "correct"));
-    else if (d.byhand) { stopVisit(); V = { pid: d.byhand, vid: null, token: 1, t: 0, fields: {}, holds: [], answers: {}, byHand: true, ended: false, referred: false }; go("review"); }
+    else if (d.byhand) { stopVisit(); V = { pid: d.byhand, vid: null, token: 1, t: 0, fields: {}, holds: [], answers: {}, byHand: true, ended: false, referred: false, chat: [], notes: [], listen: null, tab: "form" }; go("review"); }
     else if (d.gvoice != null) gVoice();
     else if (d.gopt != null) gApply({ opt: +d.gopt });
     else if (d.gtype != null) { V.gTyping = true; render(); var gi = $("edit-in"); if (gi) gi.focus(); }

@@ -2,10 +2,12 @@
    A community health worker narrates a home visit and the form fills itself. Everything here is invented
    and scripted, so every step can be checked. Nothing is listened to.
 
-   A visit is a list of narration lines. Each line may:
+   Rehema talks through the whole visit without being stopped. Each narration line may:
      set     fill fields: { fieldId: [value, words heard, confidence 0–1, extra] }
              extra: { was: old value, reported: true (the patient said it), assigned: "why it went to mother or baby" }
-     ask     stop and ask Rehema a question before going on; each option sets fields or plays one more line
+     hold    a reading that can't be placed yet (whose? which unit?). It waits, unfilled, for the questions at the end.
+   At the end the app asks, one at a time, about every hold, every reading that doesn't fit, and every field not covered.
+   "answers" holds Rehema's scripted spoken replies to those questions. Only a danger sign interrupts the visit.
    The clinic's own rules (rules below) decide referrals and flags. The app never interprets a reading itself. */
 
 window.VISITS = (function () {
@@ -17,23 +19,23 @@ window.VISITS = (function () {
       name: "Postnatal home visit",
       sections: [
         { id: "mother", title: "Mother", fields: [
-          { id: "m_bp", label: "Blood pressure", unit: "mmHg", kind: "bp" },
-          { id: "m_temp", label: "Temperature", unit: "°C", kind: "num", min: 35, max: 41 },
-          { id: "m_bleed", label: "Bleeding", kind: "choice", options: ["Normal", "Heavy", "With clots"] },
-          { id: "m_bf", label: "Breastfeeding", kind: "choice", options: ["Going well", "Some trouble"] },
-          { id: "m_mood", label: "Mood and sleep", kind: "text" },
-          { id: "m_fp", label: "Family planning talked about", kind: "choice", options: ["Yes", "No"] }
+          { id: "m_bp", q: "Mother's blood pressure?", label: "Blood pressure", unit: "mmHg", kind: "bp" },
+          { id: "m_temp", q: "Mother's temperature?", label: "Temperature", unit: "°C", kind: "num", min: 35, max: 41 },
+          { id: "m_bleed", q: "How is the mother's bleeding?", label: "Bleeding", kind: "choice", options: ["Normal", "Heavy", "With clots"] },
+          { id: "m_bf", q: "How is breastfeeding going?", label: "Breastfeeding", kind: "choice", options: ["Going well", "Some trouble"] },
+          { id: "m_mood", q: "How are the mother's mood and sleep?", label: "Mood and sleep", kind: "text" },
+          { id: "m_fp", q: "Did you talk about family planning?", label: "Family planning talked about", kind: "choice", options: ["Yes", "No"] }
         ] },
         { id: "baby", title: "Baby", fields: [
-          { id: "b_weight", label: "Weight", unit: "kg", kind: "num", min: 1.5, max: 6 },
-          { id: "b_temp", label: "Temperature", unit: "°C", kind: "num", min: 34, max: 41 },
-          { id: "b_feed", label: "Feeding", kind: "choice", options: ["Well", "Poorly"] },
-          { id: "b_cord", label: "Cord", kind: "choice", options: ["Clean and dry", "Red or smelly"] },
-          { id: "b_yellow", label: "Yellow eyes or skin", kind: "choice", options: ["No", "Yes"] },
-          { id: "b_danger", label: "Danger signs", kind: "text" }
+          { id: "b_weight", q: "The baby's weight?", label: "Weight", unit: "kg", kind: "num", min: 1.5, max: 6 },
+          { id: "b_temp", q: "The baby's temperature?", label: "Temperature", unit: "°C", kind: "num", min: 34, max: 41 },
+          { id: "b_feed", q: "How is the baby feeding?", label: "Feeding", kind: "choice", options: ["Well", "Poorly"] },
+          { id: "b_cord", q: "How does the cord look?", label: "Cord", kind: "choice", options: ["Clean and dry", "Red or smelly"] },
+          { id: "b_yellow", q: "Any yellow in the eyes or skin?", label: "Yellow eyes or skin", kind: "choice", options: ["No", "Yes"] },
+          { id: "b_danger", q: "Any danger signs?", label: "Danger signs", kind: "text" }
         ] },
         { id: "plan", title: "Next", fields: [
-          { id: "next", label: "Next visit", kind: "text" }
+          { id: "next", q: "When is the next visit?", label: "Next visit", kind: "text" }
         ] }
       ]
     },
@@ -41,22 +43,22 @@ window.VISITS = (function () {
       name: "Chronic care visit",
       sections: [
         { id: "vitals", title: "Readings", fields: [
-          { id: "bp1", label: "BP, first reading", unit: "mmHg", kind: "bp" },
-          { id: "bp2", label: "BP, 5 minutes later", unit: "mmHg", kind: "bp" },
-          { id: "sugar", label: "Blood sugar", unit: "mmol/L", kind: "num", min: 2, max: 30 },
-          { id: "weight", label: "Weight", unit: "kg", kind: "num", min: 30, max: 150, last: 64, lastWhen: "15 December" }
+          { id: "bp1", q: "His first BP reading?", label: "BP, first reading", unit: "mmHg", kind: "bp" },
+          { id: "bp2", q: "His second BP reading?", label: "BP, 5 minutes later", unit: "mmHg", kind: "bp" },
+          { id: "sugar", q: "His blood sugar?", label: "Blood sugar", unit: "mmol/L", kind: "num", min: 2, max: 30 },
+          { id: "weight", q: "His weight?", label: "Weight", unit: "kg", kind: "num", min: 30, max: 150, last: 64, lastWhen: "15 December" }
         ] },
         { id: "body", title: "Body", fields: [
-          { id: "swell", label: "Swollen feet", kind: "choice", options: ["No", "Yes"] },
-          { id: "feet", label: "Foot check", kind: "text" },
-          { id: "symptoms", label: "Symptoms", kind: "text" }
+          { id: "swell", q: "Are his feet swollen?", label: "Swollen feet", kind: "choice", options: ["No", "Yes"] },
+          { id: "feet", q: "What did the foot check show?", label: "Foot check", kind: "text" },
+          { id: "symptoms", q: "Any symptoms?", label: "Symptoms", kind: "text" }
         ] },
         { id: "meds", title: "Medicines", fields: [
-          { id: "missed", label: "Missed doses", kind: "text" },
-          { id: "pills", label: "Pills left", kind: "text" }
+          { id: "missed", q: "Any missed doses?", label: "Missed doses", kind: "text" },
+          { id: "pills", q: "How many pills are left?", label: "Pills left", kind: "text" }
         ] },
         { id: "plan", title: "Next", fields: [
-          { id: "next", label: "Next visit", kind: "text" }
+          { id: "next", q: "When is the next visit?", label: "Next visit", kind: "text" }
         ] }
       ]
     }
@@ -129,24 +131,25 @@ window.VISITS = (function () {
     },
     whose: {
       id: "whose", patient: "joyce", n: 2, title: "Mother or baby?",
-      blurb: "Rehema gives a temperature before saying whose it is, and a weight that can't be right. The app asks there and then.",
+      blurb: "Rehema gives a temperature without saying whose it is, and a weight that can't be right. Neither stops her: the app asks about both at the end.",
       signal: "none", signalBack: 4,
+      answers: {
+        "hold:temp": { say: "Ya mama.", pick: 0 },
+        b_weight: { say: "Three point one kilos.", v: "3.1" },
+        m_mood: { say: "Mama anasema analala vizuri, yuko sawa.", v: "Sleeps well, feels okay", reported: true },
+        m_fp: { say: "Ndio, tumeongea.", v: "Yes" }
+      },
       lines: [
         { say: "Postnatal visit, day seven." },
         { say: "Temperature thirty-seven point two.",
-          ask: { q: "37.2 °C: whose temperature?", why: "You haven't said mother or baby yet, so the app won't guess.",
+          hold: { key: "temp", q: "37.2 °C: whose temperature?", why: "You didn't say mother or baby, so it wasn't filled in.", heard: "temperature thirty-seven point two", at: 6,
             options: [
-              { label: "Mother's", set: { m_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Mother: you chose it when asked." }] } },
-              { label: "Baby's", set: { b_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Baby: you chose it when asked." }] } }
+              { label: "Mother's", set: { m_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Mother: you said so at the end." }] } },
+              { label: "Baby's", set: { b_temp: ["37.2", "temperature thirty-seven point two", 0.97, { assigned: "Baby: you said so at the end." }] } }
             ] } },
         { say: "BP ya mama one twenty over seventy-eight. Bleeding kawaida, ananyonyesha vizuri.", section: "mother",
           set: { m_bp: ["120/78", "BP ya mama one twenty over seventy-eight", 0.95], m_bleed: ["Normal", "bleeding kawaida", 0.9], m_bf: ["Going well", "ananyonyesha vizuri", 0.9] } },
-        { say: "Mtoto: uzito thirty-one.", section: "baby",
-          ask: { q: "31 kg for a 7-day-old?", why: "That's outside 1.5–6 kg, the range for a newborn. He was 3.2 kg at birth.",
-            options: [
-              { label: "I meant 3.1 kg", set: { b_weight: ["3.1", "uzito thirty-one", 0.99, { was: "31", fixed: true }] } },
-              { label: "Say it again", again: { say: "Three point one kilos.", set: { b_weight: ["3.1", "three point one kilos", 0.96, { was: "31" }] } } }
-            ] } },
+        { say: "Mtoto: uzito thirty-one.", section: "baby", set: { b_weight: ["31", "mtoto: uzito thirty-one", 0.9] } },
         { say: "Temperature yake thirty-six point eight. Cord clean. Hakuna yellow.",
           set: { b_temp: ["36.8", "temperature yake thirty-six point eight", 0.93, { assigned: "Baby: you'd moved on to the baby." }], b_cord: ["Clean and dry", "cord clean", 0.92], b_yellow: ["No", "hakuna yellow", 0.92] } },
         { say: "Ananyonya vizuri. Hakuna danger signs. Next visit day fourteen.",
@@ -157,6 +160,10 @@ window.VISITS = (function () {
       id: "danger", patient: "joyce", n: 3, title: "A danger sign",
       blurb: "The baby has a temperature and isn't feeding. The clinic's rule asks for a referral today, and it goes first, even on one bar of signal.",
       signal: "weak",
+      answers: {
+        m_mood: { say: "Ana wasiwasi kuhusu mtoto, lakini analala.", v: "Worried about the baby, sleeping okay", reported: true },
+        m_fp: { say: "Hatujaongea leo.", v: "No" }
+      },
       lines: [
         { say: "Postnatal visit, day seven. Tuanze na mama. BP one twenty-two over eighty, temperature thirty-seven.", section: "mother",
           set: { m_bp: ["122/80", "one twenty-two over eighty", 0.95], m_temp: ["37.0", "temperature thirty-seven", 0.92, { assigned: "Mother: you said “tuanze na mama”." }] } },
@@ -172,16 +179,19 @@ window.VISITS = (function () {
     },
     correct: {
       id: "correct", patient: "mzee", n: 4, title: "Units and a correction",
-      blurb: "Mzee's sugar meter is set to another unit, Rehema corrects a BP out loud, and his weight doesn't match his history.",
+      blurb: "Mzee's sugar meter is set to another unit, Rehema corrects a BP out loud, and his weight doesn't match his history. The questions at the end sort out both.",
       signal: "good",
+      answers: {
+        "hold:sugar": { say: "Ni mg per dL.", pick: 0 },
+        weight: { say: "Nimepima tena. Sixty-four point five.", v: "64.5" }
+      },
       lines: [
         { say: "Chronic care visit. BP ya kwanza one forty-eight over ninety-four. Sorry, one fifty-eight over ninety-four.",
           set: { bp1: ["158/94", "sorry, one fifty-eight over ninety-four", 0.95, { was: "148/94", spoken: true }] } },
         { say: "Sugar one forty.",
-          ask: { q: "Sugar 140: which unit?", why: "140 can't be a reading in mmol/L. Meters set to mg/dL show numbers like this.",
+          hold: { key: "sugar", q: "Sugar 140: which unit?", why: "140 can't be a reading in mmol/L, so it wasn't filled in. Meters set to mg/dL show numbers like this.", heard: "sugar one forty", at: 9,
             options: [
-              { label: "mg/dL, so 7.8 mmol/L", set: { sugar: ["7.8", "sugar one forty (mg/dL)", 0.97, { was: "140 mg/dL", fixed: true }] } },
-              { label: "Say it again", again: { say: "Seven point eight mmol.", set: { sugar: ["7.8", "seven point eight mmol", 0.95] } } }
+              { label: "mg/dL, so 7.8 mmol/L", set: { sugar: ["7.8", "sugar one forty (mg/dL)", 0.97, { was: "140 mg/dL", fixed: true }] } }
             ] } },
         { say: "Uzito seventy-one.", set: { weight: ["71", "uzito seventy-one", 0.88] } },
         { say: "Miguu haijavimba. Foot check, hakuna sores.", set: { swell: ["No", "miguu haijavimba", 0.92], feet: ["No sores", "foot check, hakuna sores", 0.91] } },

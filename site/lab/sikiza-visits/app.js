@@ -96,12 +96,13 @@
       syn.speak(u);
     });
   }
-  function sayOnce(text) {
+  function sayOnce(text, app) {
     var syn = window.speechSynthesis;
-    if (!syn || !sound) { toast("Turn Sound on to hear it read back."); return; }
+    if (!syn || !sound) { if (!app) toast("Turn Sound on to hear it read back."); return; }
     syn.cancel();
     var u = new SpeechSynthesisUtterance(text);
     if (voice) { u.voice = voice; u.lang = voice.lang; }
+    if (app) { u.pitch = 1.2; u.rate = 1.05; }
     syn.speak(u);
   }
 
@@ -125,7 +126,7 @@
     allFields(tpl).forEach(function (f) {
       var v = fields[f.id];
       if (!v) return;
-      if (v.st === "checked" || v.st === "changed" || v.st === "skipped") return;
+      if (v.st === "checked" || v.st === "changed" || v.st === "skipped" || v.st === "asked") return;
       if (f.kind === "num" && f.last != null && Math.abs(parseFloat(v.v) - f.last) > 3) {
         var d = Math.round((parseFloat(v.v) - f.last) * 10) / 10;
         out.push({ f: f, why: (d > 0 ? d + " " + f.unit + " more" : -d + " " + f.unit + " less") + " than on " + f.lastWhen + " (" + f.last + " " + f.unit + "). A different scale, or a mishear?", red: false });
@@ -152,7 +153,7 @@
     var out = {};
     D.V[vid].lines.forEach(function (l) {
       Object.keys(l.set || {}).forEach(function (k) { setField(out, k, l.set[k]); });
-      if (l.ask) { var o = l.ask.options[0]; Object.keys(o.set || {}).forEach(function (k) { setField(out, k, o.set[k]); }); }
+      if (l.hold) { var o = l.hold.options[0]; Object.keys(o.set || {}).forEach(function (k) { setField(out, k, o.set[k]); }); }
     });
     Object.keys(out).forEach(function (k) { out[k].st = "checked"; });
     return out;
@@ -165,13 +166,13 @@
     var txt = G.signal === "good" ? "Safaricom" : G.signal === "weak" ? "Weak signal" : "No signal";
     var mins = G.clock + (V && !V.ended ? Math.floor(V.t / 60) : 0);
     var el = $("statusbar");
-    el.className = "bar" + (G.route.name === "record" ? " bar--dark" : "");
+    el.className = "bar" + (G.route.name === "record" || G.route.name === "gaps" ? " bar--dark" : "");
     el.innerHTML = '<span>' + hhmm(mins) + '</span><span class="bar__sig">' + txt + ' ' + bars + ' 78%</span>';
   }
   function pending() { return G.queue.filter(function (q) { return q.state !== "sent"; }).length; }
   function renderNav() {
     var nav = $("nav");
-    nav.hidden = G.route.name === "record";
+    nav.hidden = G.route.name === "record" || G.route.name === "gaps";
     var cur = G.route.name === "sync" || G.route.name === "conflict" ? "sync" : "today";
     var n = pending();
     nav.innerHTML = '<button type="button" data-go="today"' + (cur === "today" ? ' aria-current="true"' : "") + '>' + IC.today + 'Today</button>' +
@@ -180,7 +181,7 @@
 
   /* ---------- Screens ---------- */
   function go(name, extra) {
-    if (V && !V.ended && G.route.name === "record" && name !== "record" && name !== "review") stopVisit();
+    if (V && !V.ended && G.route.name === "record" && name !== "record" && name !== "review" && name !== "gaps") stopVisit();
     G.route = Object.assign({ name: name }, extra || {});
     render();
     var app = $("app"); app.scrollTop = 0;
@@ -193,6 +194,7 @@
     else if (r.name === "consent") html = scrConsent(r.pid);
     else if (r.name === "record") html = scrRecord();
     else if (r.name === "review") html = scrReview();
+    else if (r.name === "gaps") html = scrGaps();
     else if (r.name === "done") html = scrDone();
     else if (r.name === "sync") html = scrSync();
     else if (r.name === "conflict") html = scrConflict();
@@ -270,7 +272,9 @@
     if (v.assigned) meta.push(v.assigned);
     if (v.fixed && v.was) meta.push("You fixed this when asked");
     if (v.spoken && v.was) meta.push("You corrected this out loud");
-    if (!v.reported && !v.assigned && v.c < 0.85) meta.push("Heard “" + v.heard + "” · " + Math.round(v.c * 100) + "% sure");
+    if (v.st === "asked") meta.push(v.was ? "Fixed at the end" : "Answered at the end");
+    else if (live && V && checksFor(V.pid, V.fields).some(function (c) { return c.f.id === f.id; })) meta.push("Doesn't fit. Asked at the end");
+    else if (!v.reported && !v.assigned && v.c < 0.85) meta.push("Heard “" + v.heard + "” · " + Math.round(v.c * 100) + "% sure");
     var red = live && V && urgentRule(V.pid, V.fields) && /b_temp|b_feed|b_danger/.test(f.id) && (f.id !== "b_temp" || parseFloat(v.v) >= 37.5) && (f.id !== "b_feed" || v.v === "Poorly");
     return '<div class="fl' + (v.reported ? " fl--rep" : "") + (red ? " fl--red" : "") + '" data-fl="' + f.id + '"><span class="fl__k">' + esc(f.label) + '</span><span class="fl__v">' + (v.was ? '<s>' + esc(v.was) + '</s>' : "") + esc(v.v) + (f.unit && f.kind !== "text" ? ' <small>' + esc(f.unit) + '</small>' : "") + '</span>' +
       (meta.length ? '<span class="fl__m">' + esc(meta.join(" · ")) + '</span>' : "") + '</div>';
@@ -286,14 +290,14 @@
     var secs = tpl.sections.map(function (s) {
       return '<div class="sec' + (V.section === s.id ? " sec--now" : "") + '"><p class="sec__t">' + esc(s.title) + '</p>' + s.fields.map(function (f) { return fieldRow(f, V.fields[f.id], true); }).join("") + '</div>';
     }).join("");
-    var ask = V.ask ? '<div class="ask" role="dialog" aria-label="Question"><p class="ask__q">' + esc(V.ask.q) + '</p><p class="ask__why">' + esc(V.ask.why) + '</p><div class="ask__opts">' +
-      V.ask.options.map(function (o, i) { return '<button type="button" data-answer="' + i + '">' + esc(o.label) + '</button>'; }).join("") + '</div></div>' : "";
+    var later = V.holds.map(function (h) { return h.q; }).concat(checksFor(V.pid, V.fields).map(function (c) { var v = V.fields[c.f.id]; return c.f.label + ": " + v.v + " " + (c.f.unit || "") + "?"; }));
+    var ask = later.length ? '<div class="later"><p class="lbl">Asked at the end</p><ul>' + later.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul><p class="later__n">She keeps talking. These wait until she\'s done.</p></div>' : "";
     var hint = p.template === "postnatal" ? "Say “mama” or “mtoto” and readings go to that person until you switch." : "Say “sorry” and the new number replaces the old one.";
     return '<div class="rec"><div class="rec__top"><div class="rec__row"><span class="rec__who">' + esc(tpl.name) + ' · ' + esc(p.short) + '</span><span class="rec__time"><span class="rec__dot' + (V.paused ? " paused" : "") + '" id="recdot"></span><span id="rectime">' + fmt(V.t) + '</span></span></div>' +
       '<div class="wave" id="wave" aria-hidden="true">' + new Array(28).join("<i></i>") + '</div>' +
       '<p class="rec__line" id="recline" aria-live="polite">' + esc(V.line || "") + '</p><p class="rec__hint">' + esc(hint) + '</p>' +
-      '<div class="rec__ctrl"><button type="button" id="btn-recpause">' + (V.paused ? "Resume" : "Pause") + '</button><button type="button" id="btn-recdone" class="' + (V.finished ? "done" : "") + '">' + (V.finished ? "Review the form" : "Finish early") + '</button></div></div>' +
-      '<div class="rec__body"><p class="lbl">Still needed</p><div class="need" id="need">' + need + '</div>' + rule + '<div id="secs">' + secs + '</div>' + ask + '</div></div>';
+      '<div class="rec__ctrl"><button type="button" id="btn-recpause">' + (V.paused ? "Resume" : "Pause") + '</button><button type="button" id="btn-recdone" class="' + (V.finished ? "done" : "") + '">' + (V.finished ? nextLabel() : "Finish early") + '</button></div></div>' +
+      '<div class="rec__body"><p class="lbl">Still needed</p><div class="need" id="need">' + need + '</div>' + rule + ask + '<div id="secs">' + secs + '</div></div></div>';
   }
   /* Repaint only the parts of the recording screen that change, so the playing line isn't interrupted. */
   function refreshRecord(flashIds) {
@@ -302,7 +306,6 @@
     $("app").innerHTML = scrRecord();
     if ($("recline")) $("recline").innerHTML = line;
     (flashIds || []).forEach(function (id) { var el = document.querySelector('[data-fl="' + id + '"]'); if (el) { el.classList.add("flash"); el.scrollIntoView({ block: "nearest" }); } });
-    var a = document.querySelector(".ask"); if (a) a.scrollIntoView({ block: "nearest" });
   }
 
   /* ---------- Playing a visit ---------- */
@@ -311,7 +314,7 @@
     if (sound && window.speechSynthesis) { try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {} pickVoice(); }
     var vis = D.V[vid];
     G.signal = vis.signal || G.signal;
-    V = { pid: pid, vid: vid, token: 1, t: 0, fields: {}, section: null, line: "", paused: false, skip: false, ask: null, finished: false, ended: false, referred: false, byHand: false };
+    V = { pid: pid, vid: vid, token: 1, t: 0, fields: {}, section: null, line: "", paused: false, skip: false, holds: [], answers: vis.answers || {}, finished: false, ended: false, referred: false, byHand: false };
     go("record");
     run(V.token);
   }
@@ -351,16 +354,7 @@
     if (ids.length) refreshRecord(ids);
     var ur = urgentRule(V.pid, V.fields);
     if (ur && !V.urgentShown) { V.urgentShown = true; $("sr-live").textContent = "Clinic rule: " + ur.title; refreshRecord(); }
-    if (line.ask) {
-      V.ask = line.ask;
-      refreshRecord();
-      var pick = await new Promise(function (res) { V.answer = res; });
-      guard(tok);
-      V.ask = null;
-      var opt = line.ask.options[pick];
-      if (opt.set) { var ks = Object.keys(opt.set); ks.forEach(function (k) { setField(V.fields, k, opt.set[k], V.t); }); refreshRecord(ks); }
-      if (opt.again) await playLine(opt.again, tok);
-    }
+    if (line.hold) { V.holds.push(Object.assign({ at: V.t }, line.hold, { at: V.t })); refreshRecord(); }
     await wait(0.6, tok);
   }
   async function run(tok) {
@@ -369,10 +363,112 @@
       var lines = D.V[V.vid].lines;
       for (var i = 0; i < lines.length; i++) { guard(tok); await playLine(lines[i], tok); }
       V.finished = true;
-      V.line = "That's everything Rehema said. Check the form, then submit.";
+      V.line = stepsLeft() ? "That's everything. A few quick questions next, one at a time." : "That's everything. Nothing to ask: check the form, then submit.";
       refreshRecord();
       if ($("recline")) $("recline").textContent = V.line;
     } catch (e) { if (e !== STOP) throw e; }
+  }
+
+  /* ---------- Questions at the end, one at a time ---------- */
+  function nextStep() {
+    var h = V.holds.filter(function (x) { return !x.done; })[0];
+    if (h) return { type: "hold", h: h, key: "hold:" + h.key };
+    var c = checksFor(V.pid, V.fields)[0];
+    if (c) { var cv = V.fields[c.f.id]; return { type: "check", f: c.f, why: c.why, red: c.red, key: c.f.id, heard: cv.heard, at: cv.at, q: c.f.label + ": " + cv.v + " " + (c.f.unit || "") + "?" }; }
+    var m = missingFor(V.pid, V.fields)[0];
+    if (m) return { type: "missing", f: m, key: m.id };
+    return null;
+  }
+  /* A reading waiting to be placed (whose temperature?) will fill one of the empty fields, so those aren't counted twice. */
+  function heldKeys() {
+    var k = {};
+    V.holds.filter(function (x) { return !x.done; }).forEach(function (h) { h.options.forEach(function (o) { Object.keys(o.set || {}).forEach(function (f) { k[f] = 1; }); }); });
+    return k;
+  }
+  function stepsLeft() {
+    var hk = heldKeys();
+    return V.holds.filter(function (x) { return !x.done; }).length + checksFor(V.pid, V.fields).length +
+      missingFor(V.pid, V.fields).filter(function (f) { return !hk[f.id]; }).length;
+  }
+  function nextLabel() { var n = stepsLeft(); return n ? "Next: " + n + " question" + (n > 1 ? "s" : "") : "Review the form"; }
+  function enterGaps() {
+    V.gDone = V.gDone || 0; V.gTyping = false; V.gGot = null;
+    if (!nextStep()) return go("review");
+    go("gaps");
+    askAloud();
+  }
+  function askAloud() { var st = nextStep(); if (st) sayOnce(stepQ(st), true); }
+  function stepQ(st) {
+    if (st.type === "hold") return st.h.q;
+    if (st.type === "check") return st.q;
+    return st.f.q || st.f.label + "?";
+  }
+  function scrGaps() {
+    var st = V.gGot && V.gFrozen ? V.gFrozen : nextStep(), p = pat(V.pid);
+    if (!st) return "";
+    var total = V.gDone + stepsLeft() + (V.gGot ? 0 : 0);
+    var cur = V.gGot ? V.gDone - 1 : V.gDone;
+    var dots = ""; for (var i = 0; i < total; i++) dots += '<i' + (i < V.gDone ? ' class="d"' : i === cur ? ' class="c"' : "") + '></i>';
+    var kind = st.type === "hold" ? "Couldn't place this" : st.type === "check" ? "Doesn't fit" : "Not covered yet";
+    var why = st.type === "hold" ? st.h.why : st.type === "check" ? st.why : "You didn't mention this during the visit.";
+    var heard = st.type === "hold" ? st.h.heard : st.type === "check" ? st.heard : null;
+    var at = st.type === "hold" ? st.h.at : st.type === "check" ? st.at : null;
+    var ans = V.answers[st.key];
+    var opts = [];
+    if (st.type === "hold") st.h.options.forEach(function (o, i) { opts.push('<button type="button" data-gopt="' + i + '">' + esc(o.label) + '</button>'); });
+    if (st.type === "check" && !st.red) opts.push('<button type="button" data-gopt="-1">Looks right</button>');
+    if (st.type === "missing" && st.f.kind === "choice") st.f.options.forEach(function (o, i) { opts.push('<button type="button" data-gopt="' + i + '">' + esc(o) + '</button>'); });
+    if (st.type !== "hold" && !(st.type === "missing" && st.f.kind === "choice")) opts.push('<button type="button" data-gtype>Type it</button>');
+    if (st.type === "missing") opts.push('<button type="button" data-gskip>Didn\'t check</button>');
+    var answer = V.gGot ? '<p class="gq__got">' + IC.check + '<span>' + esc(V.gGot) + '</span></p>'
+      : V.gListening ? '<p class="gq__said" id="gsaid">' + esc(V.gSaid || "") + '<span class="caret"></span></p>' : "";
+    var mic = ans && !V.gGot ? '<button type="button" class="gq__mic' + (V.gListening ? " on" : "") + '" data-gvoice aria-label="Answer by voice">' + IC.mic + '</button><p class="gq__hint">' + (V.gListening ? "Listening…" : "Tap and answer out loud") + '</p>' : "";
+    var typing = V.gTyping ? '<div class="edit">' + (st.type === "missing" || st.type === "check" ? '<input id="edit-in" placeholder="' + esc(st.f.kind === "bp" ? "e.g. 120/80" : st.f.unit || "Type it") + '" aria-label="' + esc(st.f.label) + '">' : "") + '<button type="button" data-gsave>Save</button></div>' : "";
+    return '<div class="gq"><div class="gq__top"><div class="rec__row"><span class="rec__who">A few questions · ' + esc(p.short) + '</span><span class="gq__n">' + (cur + 1) + ' of ' + total + '</span></div><div class="gq__dots">' + dots + '</div></div>' +
+      '<div class="gq__card"><p class="lbl">' + kind + '</p><h2 class="gq__q">' + esc(stepQ(st)) + '</h2><p class="gq__why">' + esc(why) + '</p>' +
+      (heard ? '<p class="chk__heard"><button type="button" class="play" data-hear="' + esc(heard) + '" aria-label="Hear what was heard">' + IC.play + '</button>Heard “' + esc(heard) + '”' + (at != null ? " at " + fmt(at) : "") + '</p>' : "") +
+      '<div class="gq__voice">' + mic + answer + '</div>' +
+      (V.gGot || V.gListening ? "" : '<div class="gq__opts">' + opts.join("") + '</div>' + typing) + '</div>' +
+      '<p class="gq__foot">One at a time, out loud. She answers by voice or taps. Then the whole form is shown to check.</p></div>';
+  }
+  async function gVoice() {
+    var st = nextStep(), ans = st && V.answers[st.key];
+    if (!ans || V.gListening) return;
+    V.token++; var tok = V.token;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    V.gListening = true; V.gSaid = ""; render();
+    var words = ans.say.split(" "), start = performance.now(), dur = lineSec(ans.say) * 1000;
+    var rev = setInterval(function () { var e = $("gsaid"); if (!e) return; var n = Math.min(words.length, Math.max(1, Math.round((performance.now() - start) * speed / dur * words.length))); e.innerHTML = esc(words.slice(0, n).join(" ")) + '<span class="caret"></span>'; }, 70);
+    try { await speak(ans.say, tok); } catch (e) { clearInterval(rev); V.gListening = false; return; }
+    clearInterval(rev);
+    V.gListening = false;
+    if (ans.pick != null) gApply({ opt: ans.pick, said: ans.say });
+    else gApply({ v: ans.v, said: ans.say, reported: ans.reported });
+  }
+  function gApply(a) {
+    var st = nextStep(); if (!st) return;
+    V.gFrozen = st;
+    var got = "";
+    if (st.type === "hold") {
+      var o = st.h.options[a.opt]; st.h.done = true;
+      Object.keys(o.set).forEach(function (k) { setField(V.fields, k, o.set[k], st.h.at); V.fields[k].st = "asked"; if (!V.fields[k].was) V.fields[k].was = null; });
+      got = o.label;
+    } else if (st.type === "check") {
+      var cur = V.fields[st.f.id];
+      if (a.opt === -1) { cur.st = "checked"; got = "Kept " + cur.v + " " + (st.f.unit || ""); }
+      else { V.fields[st.f.id] = { v: a.v, heard: a.said || cur.heard, c: 0.97, at: cur.at, st: "asked", was: cur.v, reported: cur.reported }; got = st.f.label + ": " + a.v + " " + (st.f.unit || ""); }
+    } else {
+      var val = a.skip ? "Not checked" : a.opt != null ? st.f.options[a.opt] : a.v;
+      V.fields[st.f.id] = { v: val, heard: a.said || "", c: 0.97, at: V.t, st: a.skip ? "skipped" : "asked", was: null, reported: !!a.reported };
+      got = a.skip ? st.f.label + ": not checked" : st.f.label + ": " + val + (st.f.unit && st.f.kind !== "text" && st.f.kind !== "choice" ? " " + st.f.unit : "");
+    }
+    V.gDone++; V.gTyping = false; V.gGot = got; render();
+    var tok = V.token;
+    setTimeout(function () {
+      if (!V || V.token !== tok || G.route.name !== "gaps") return;
+      V.gGot = null; V.gFrozen = null;
+      if (nextStep()) { render(); askAloud(); } else go("review");
+    }, 1100 / speed);
   }
 
   /* ---------- Review ---------- */
@@ -418,6 +514,7 @@
         if (v.reported) meta.push("Said by the patient");
         if (v.st === "changed") meta.push("Changed by you");
         else if (v.st === "skipped") meta.push("Marked as not checked");
+        else if (v.st === "asked") meta.push(v.was ? "Fixed at the end" : "Answered at the end");
         else if (v.fixed || v.spoken) meta.push("Fixed while recording");
         else if (v.st === "checked") meta.push("Checked by you");
         else if (!V.byHand) meta.push("Heard “" + v.heard + "”");
@@ -440,7 +537,7 @@
     stopVisit();
     V.ended = true;
     var total = allFields(tpl).length;
-    var changed = Object.keys(f).filter(function (k) { return f[k].st === "changed" || f[k].fixed || f[k].spoken; }).length;
+    var changed = Object.keys(f).filter(function (k) { return f[k].st === "changed" || f[k].fixed || f[k].spoken || (f[k].st === "asked" && f[k].was); }).length;
     var ur = urgentRule(V.pid, f), soft = softRules(V.pid, f);
     var flags = [];
     if (ur) flags.push({ kind: "urgent", text: ur.title });
@@ -595,7 +692,8 @@
         if (!v) return '<div class="rf"><span class="rf__k">' + esc(f.label) + '</span><p class="rf__v" style="color:var(--faint);font-weight:400">Not recorded</p></div>';
         var n = [];
         if (v.reported) n.push("Said by the patient");
-        if (v.was) n.push('Was <s>' + esc(v.was) + '</s>, ' + (v.spoken ? "corrected out loud" : v.fixed ? "fixed when asked" : "changed at review"));
+        if (v.was) n.push('Was <s>' + esc(v.was) + '</s>, ' + (v.spoken ? "corrected out loud" : v.st === "asked" || v.fixed ? "fixed when asked at the end" : "changed at review"));
+        else if (v.st === "asked") n.push("Added when asked at the end");
         else if (v.st === "changed") n.push("Changed at review");
         if (v.st === "skipped") n.push("Not checked on the visit");
         var red = (f.id === "b_temp" && parseFloat(v.v) >= 37.5) || (f.id === "b_feed" && v.v === "Poorly") || (f.id === "b_danger" && v.v !== "None");
@@ -664,8 +762,12 @@
     else if (d.open) go("profile", { pid: d.open });
     else if (d.consent) { if (!G.armed || D.V[G.armed].patient !== d.consent) G.armed = d.vid; go("consent", { pid: d.consent }); }
     else if (d.record) startVisit(d.record, G.armed && D.V[G.armed].patient === d.record ? G.armed : (d.record === "joyce" ? "clean" : "correct"));
-    else if (d.byhand) { stopVisit(); V = { pid: d.byhand, vid: null, token: 1, t: 0, fields: {}, byHand: true, ended: false, referred: false }; go("review"); }
-    else if (d.answer != null && V && V.answer) { var f = V.answer; V.answer = null; f(+d.answer); }
+    else if (d.byhand) { stopVisit(); V = { pid: d.byhand, vid: null, token: 1, t: 0, fields: {}, holds: [], answers: {}, byHand: true, ended: false, referred: false }; go("review"); }
+    else if (d.gvoice != null) gVoice();
+    else if (d.gopt != null) gApply({ opt: +d.gopt });
+    else if (d.gtype != null) { V.gTyping = true; render(); var gi = $("edit-in"); if (gi) gi.focus(); }
+    else if (d.gsave != null) { var gv = $("edit-in") && String($("edit-in").value).trim(); if (gv) gApply({ v: gv, typed: true }); }
+    else if (d.gskip != null) gApply({ skip: true });
     else if (d.ok) { V.fields[d.ok].st = "checked"; G.route.edit = null; render(); }
     else if (d.edit) { G.route.edit = d.edit; render(); var i = $("edit-in"); if (i) { i.focus(); i.scrollIntoView({ block: "center" }); } }
     else if (d.save) { saveEdit(d.save); }
@@ -686,7 +788,7 @@
     else if (d.view) setView(d.view);
     else if (d.toast) toast(d.toast);
     else if (t.id === "btn-recpause" && V) { V.paused = !V.paused; if (window.speechSynthesis) try { V.paused ? window.speechSynthesis.pause() : window.speechSynthesis.resume(); } catch (x) {} refreshRecord(); }
-    else if (t.id === "btn-recdone" && V) { V.token++; if (window.speechSynthesis) window.speechSynthesis.cancel(); V.ask = null; wave(false); go("review"); }
+    else if (t.id === "btn-recdone" && V) { V.token++; if (window.speechSynthesis) window.speechSynthesis.cancel(); wave(false); V.finished = true; enterGaps(); }
     else if (t.hasAttribute("data-reset")) { G.token++; stopVisit(); fresh(); render(); renderClinic(false); }
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "edit-in") { var b = document.querySelector("[data-save]"); if (b) b.click(); } });
